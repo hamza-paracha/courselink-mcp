@@ -132,19 +132,23 @@ class Config:
 
     def update_courses(self, courses):
         """Merge course selections without exposing or replacing unrelated settings."""
-        candidate = replace(self, courses={**self.courses, **courses}).validate()
-        self._update_settings(courses=candidate.courses)
+        path = self.state / 'config.json'
+        settings = json.loads(path.read_text())
+        current = replace(self, courses=settings.get('courses', {})).validate()
+        candidate = replace(current, courses={**current.courses, **courses}).validate()
+        settings['courses'] = candidate.courses
+        self._write_settings(path, settings)
         self.courses = candidate.courses
 
     def update_school(self, base_url, school_name=None):
         candidate = replace(self, base_url=base_url, school_name=school_name).validate()
-        self._update_settings(base_url=candidate.base_url, school_name=candidate.school_name)
-        self.base_url, self.school_name = candidate.base_url, candidate.school_name
-
-    def _update_settings(self, **updates):
         path = self.state / 'config.json'
         settings = json.loads(path.read_text())
-        settings.update(updates)
+        settings.update(base_url=candidate.base_url, school_name=candidate.school_name)
+        self._write_settings(path, settings)
+        self.base_url, self.school_name = candidate.base_url, candidate.school_name
+
+    def _write_settings(self, path, settings):
         temporary = None
         try:
             with tempfile.NamedTemporaryFile(mode='w', dir=self.state, suffix='.tmp', delete=False) as handle:

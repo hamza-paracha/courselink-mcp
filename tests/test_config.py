@@ -69,6 +69,18 @@ def test_course_configuration_is_atomic_and_preserves_settings(tmp_path, monkeyp
     assert stat.S_IMODE((tmp_path / 'config.json').stat().st_mode) == 0o600
 
 
+def test_course_updates_merge_onto_current_config_instead_of_stale_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    stale = Config.load()
+    Config.load().update_courses({'123': 'concurrent-selection'})
+    with pytest.raises(ValueError, match='unique folder'):
+        stale.update_courses({'456': 'concurrent-selection'})
+    stale.update_courses({'456': 'setup-selection'})
+    assert stale.courses == Config.load().courses == {
+        '123': 'concurrent-selection', '456': 'setup-selection',
+    }
+
+
 def test_existing_private_file_modes_are_repaired_without_replacing_contents(tmp_path, monkeypatch):
     monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
     config = Config.load()
