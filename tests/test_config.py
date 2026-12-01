@@ -1,6 +1,8 @@
 import json
 import stat
 
+import pytest
+
 from courselink_mcp.config import Config
 
 
@@ -27,6 +29,27 @@ def test_existing_user_configuration_survives_upgrade(tmp_path, monkeypatch):
     config = Config.load()
     assert config.courses == {'123456': 'example-course'}
     assert config.school == tmp_path / 'custom-downloads'
+    assert config.base_url == 'https://courselink.uoguelph.ca'
+    assert path.read_bytes() == original
+
+
+def test_school_configuration_normalizes_and_preserves_settings(tmp_path, monkeypatch):
+    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    config = Config.load()
+    config.update_courses({'123456': 'example-course'})
+    config.update_school('https://LMS.example.edu:443/d2l/home?query=yes#fragment', ' Example University ')
+    path = tmp_path / 'config.json'
+    original = path.read_bytes()
+    assert Config.load().school_name == 'Example University'
+    assert Config.load().courses == {'123456': 'example-course'}
+    assert config.base_url == json.loads(original)['base_url'] == 'https://lms.example.edu'
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    for invalid in ('http://lms.example.edu', 'lms.example.edu', 'https://', '',
+                    None, 'https://user@lms.example.edu', 'https://bad example.edu', 'https://example.edu:99999'):
+        with pytest.raises(ValueError, match='HTTPS'):
+            config.update_school(invalid)
+    with pytest.raises(ValueError, match='school_name'):
+        config.update_school('https://lms.example.edu', '')
     assert path.read_bytes() == original
 
 

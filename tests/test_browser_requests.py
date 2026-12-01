@@ -1,9 +1,31 @@
 import asyncio
+import json
 import time
 from types import SimpleNamespace
 
 from courselink_mcp.browser import BrowserSession
 from courselink_mcp.config import Config
+
+
+async def test_keepalive_saves_only_the_configured_school_session(tmp_path):
+    origin = 'https://lms.example.edu'
+    browser = BrowserSession(Config(state=tmp_path, school=tmp_path, base_url=origin))
+    browser.page = SimpleNamespace(url='https://sso.example.edu', is_closed=lambda: False)
+    browser.versions = {'lp': '1.40'}
+    expected = {'cookies': [{'domain': '.lms.example.edu'}], 'origins': [{'origin': origin}]}
+
+    async def storage_state():
+        return {'cookies': [*expected['cookies'], {'domain': 'sso.example.edu'}],
+                'origins': [*expected['origins'], {'origin': 'https://sso.example.edu'}]}
+
+    async def get(path):
+        assert path.endswith('/users/whoami')
+        return {'Identifier': 'example'}
+
+    browser.context = SimpleNamespace(storage_state=storage_state)
+    browser.get = get
+    assert (await browser.keepalive())['state'] == 'authenticated'
+    assert json.loads((tmp_path / 'browser-auth.json').read_text()) == expected
 
 
 class Response:
