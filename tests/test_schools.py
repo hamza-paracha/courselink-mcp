@@ -77,3 +77,15 @@ def test_verification_never_follows_http_redirect():
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(ValueError, match='HTTPS'):
             schools.resolve('lms.example.edu', client=client)
+
+
+def test_versions_redirect_to_noncanonical_path_is_rejected_even_with_valid_json():
+    def handler(request):
+        if request.url.path == '/d2l/api/versions/':
+            return httpx.Response(302, headers={'Location': '/versions.json'})
+        assert request.url.path == '/versions.json'
+        return httpx.Response(200, json=[{'ProductCode': 'lp'}])
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(ValueError, match='redirected to a different path'):
+            schools.resolve('lms.example.edu', client=client)

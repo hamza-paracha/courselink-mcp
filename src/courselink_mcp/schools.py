@@ -7,6 +7,7 @@ from .config import DEFAULT_BASE_URL, normalize_origin
 
 
 DIRECTORY_URL = 'https://lms-disco.api.brightspace.com/institutions'
+VERSIONS_PATH = '/d2l/api/versions/'
 
 
 @dataclass(frozen=True)
@@ -25,7 +26,7 @@ PRESETS = (
 
 
 def _verify(school, client):
-    url = school.base_url + '/d2l/api/versions/'
+    url = school.base_url + VERSIONS_PATH
     try:
         for _ in range(5):
             normalize_origin(url)
@@ -34,6 +35,8 @@ def _verify(school, client):
                 url = urljoin(url, response.headers['location'])
                 continue
             response.raise_for_status()
+            if response.url.path != VERSIONS_PATH:
+                raise ValueError('The versions endpoint redirected to a different path.')
             data = response.json()
             if not isinstance(data, list) or not any(
                 isinstance(product, dict) and isinstance(product.get('ProductCode'), str)
