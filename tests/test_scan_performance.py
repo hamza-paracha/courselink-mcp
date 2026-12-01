@@ -83,6 +83,20 @@ async def test_course_sections_overlap_and_session_errors_cancel_all_siblings(se
     assert not service.store.get_state('last_scan')['complete']
 
 
+async def test_scan_reports_current_enrollments_without_erasing_retained_courses(service):
+    service.store.save_courses([{'id': '1'}])
+
+    async def courses():
+        return [{'id': '2'}]
+
+    service.catalog.courses = courses
+    report = await service.scan()
+    assert report['enrolled_course_ids'] == ['2']
+    assert report['errors'] == [{'course': '1', 'section': 'enrollment',
+                                 'message': 'Configured course not present in current enrollments.'}]
+    assert [course['id'] for course in service.store.courses()] == ['1', '2']
+
+
 async def test_latest_versions_filters_availability_and_course(service, tmp_path):
     for course in ('1', '2'):
         row = {'id': f'{course}:content:1', 'course_id': course, 'kind': 'content', 'title': 'File'}

@@ -38,9 +38,20 @@ def main():
             script = '''import json, os, pathlib, sys
 os.umask(0o077)
 state=json.load(sys.stdin)
-assert all(c['domain'].lstrip('.') == 'courselink.uoguelph.ca' for c in state['cookies'])
-assert all(o['origin'] == 'https://courselink.uoguelph.ca' for o in state.get('origins', []))
-target=pathlib.Path(sys.argv[1]) / 'browser-auth.json'
+from urllib.parse import urlsplit
+folder=pathlib.Path(sys.argv[1])
+origin=sys.argv[2]
+server=json.loads((folder / 'config.json').read_text()).get('base_url', 'https://courselink.uoguelph.ca')
+def endpoint(value):
+    parsed=urlsplit(value)
+    return (parsed.scheme, parsed.hostname, parsed.port or 443)
+if endpoint(server) != endpoint(origin):
+    sys.exit('Local and remote Brightspace schools do not match.')
+host=urlsplit(origin).hostname
+if any(c['domain'].lstrip('.').lower() != host for c in state['cookies']) or any(
+        o['origin'] != origin for o in state.get('origins', [])):
+    sys.exit('Session contains data outside the configured school.')
+target=folder / 'browser-auth.json'
 temp=target.with_suffix('.tmp')
 temp.write_text(json.dumps(state))
 temp.chmod(0o600)
@@ -50,7 +61,7 @@ temp.replace(target)
             service = shlex.quote(args.service)
             subprocess.run(ssh + ['systemctl --user stop ' + service], check=True)
             try:
-                command = 'python3 -c ' + shlex.quote(script) + ' ' + shlex.quote(args.state_dir)
+                command = 'python3 -c ' + shlex.join([script, args.state_dir, original.base_url])
                 subprocess.run(ssh + [command], input=session, check=True)
             finally:
                 subprocess.run(ssh + ['systemctl --user start ' + service], check=True)

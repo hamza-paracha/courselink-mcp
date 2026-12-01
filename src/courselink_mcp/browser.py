@@ -257,14 +257,14 @@ class BrowserSession:
             if self.status.get('state') != 'authenticated':
                 await self.page.goto(self.config.base_url + '/d2l/home', wait_until='domcontentloaded')
             await self.page.bring_to_front()
-        return {'message': 'Use the CourseLink browser window to sign in and complete MFA.'}
+        return {'message': f'Use the browser window to sign in to {self.config.school_label} and complete MFA.'}
 
     async def keepalive(self):
         async with self.lock:
             if not self.page or self.page.is_closed():
                 self.page = await self.context.new_page()
                 await self.page.goto(self.config.base_url + '/d2l/home', wait_until='domcontentloaded')
-            # Only extend a CourseLink inactivity dialog, never a generic Yes/MFA prompt.
+            # Only extend a Brightspace inactivity dialog, never a generic Yes/MFA prompt.
             if urlsplit(self.page.url).netloc == urlsplit(self.config.base_url).netloc:
                 dialogs = self.page.get_by_role('dialog')
                 for dialog in await dialogs.all():
@@ -281,19 +281,20 @@ class BrowserSession:
                     await self.discover_versions()
                 who = await self.get(self.api('lp', 'users/whoami'))
                 if not who.get('Identifier'):
-                    raise LoginRequired('Sign in to CourseLink.')
+                    raise LoginRequired('Sign in to Brightspace.')
                 self.status = {'state': 'authenticated', 'last_verified': now()}
                 auth = self.config.state / 'browser-auth.json'
                 temporary = auth.with_suffix('.tmp')
                 state = await self.context.storage_state()
-                # Keep only CourseLink authentication, not Microsoft SSO cookies.
+                # Keep only this school's authentication, not SSO cookies.
+                host = urlsplit(self.config.base_url).hostname
                 state['cookies'] = [c for c in state['cookies'] if
-                    c['domain'].lstrip('.') == 'courselink.uoguelph.ca']
+                    c['domain'].lstrip('.').lower() == host]
                 state['origins'] = [o for o in state['origins'] if o['origin'] == self.config.base_url]
                 temporary.write_text(json.dumps(state))
                 temporary.chmod(0o600)
                 temporary.replace(auth)
             except (LoginRequired, EndpointUnavailable):
                 self.status = {'state': 'login_required', 'last_verified': self.status.get('last_verified'),
-                               'message': 'Complete sign-in/MFA in the dedicated CourseLink browser.'}
+                               'message': f'Complete sign-in/MFA for {self.config.school_label} in the dedicated browser.'}
             return self.status

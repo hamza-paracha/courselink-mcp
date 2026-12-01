@@ -8,11 +8,13 @@ When the user asks you to set up this clone, complete the workflow below. Handle
 - Keep downloads inside the private state directory unless the user requests another folder.
 - Preserve existing course selections, settings, client configuration, and saved sessions.
 - Keep the service on localhost. No public hosting, domain, port forwarding, or account credentials are needed for local setup.
-- This integration supports University of Guelph CourseLink on macOS or Linux. Windows needs WSL with a graphical browser environment. A headless host needs the remote sign-in workflow in [docs/setup.md](docs/setup.md).
+- This integration supports D2L Brightspace schools on macOS or Linux, including University of Guelph CourseLink. Windows needs WSL with a graphical browser environment. A headless host needs the remote sign-in workflow in [docs/setup.md](docs/setup.md).
 
 ## 1. Install what is missing
 
 Work from the clone's root and determine its absolute path. Check whether `uv` and a compatible Python are available. Use the existing package manager or the [official uv installation guide](https://docs.astral.sh/uv/getting-started/installation/) if `uv` is missing. Python must be 3.11–3.14; if none is available, `uv python install 3.13` supplies a compatible version.
+
+For interactive setup, `uv run courselink setup` guides school selection, browser installation, login, course selection, and supported MCP client registration. Use the commands below if you are driving setup on the user's behalf rather than handing them prompts.
 
 ```sh
 uv sync --locked
@@ -24,6 +26,8 @@ On Linux, missing browser libraries can be installed with `uv run playwright ins
 
 `init` prints the private config path. Never replace that file with a partial example. A new config has `courses: {}` and downloads under the state directory. `COURSELINK_STATE_DIR`, if already set, must have the same value in the service, CLI, and MCP client.
 
+Run `uv run courselink school` to see the existing school (Guelph by default). If the user requests another school, run `uv run courselink school 'School Name or Brightspace URL'` before signing in. Use a separate private state directory for another school if a catalog or course selections already exist.
+
 ## 2. Let the user sign in
 
 Check whether `uv run courselink status` can reach an existing service. If its session is authenticated, reuse it and skip another login.
@@ -34,7 +38,7 @@ For a new installation:
 uv run courselink login
 ```
 
-Tell the user: “Sign in to CourseLink in the separate browser window and complete MFA. I'll handle the rest.” Keep the command running until it confirms the session was saved. The browser closes after success. Do not ask for a password, cookie, session file, or MFA code in chat, and do not type credentials yourself.
+Tell the user to sign in to their school in the separate browser window and complete MFA. Keep the command running until it confirms the session was saved. The browser closes after success. Do not ask for a password, cookie, session file, or MFA code in chat, and do not type credentials yourself.
 
 If an existing service reports `login_required`, use its `open_login` MCP tool or POST `/api/login`, then wait for authentication. The browser profile has one owner: do not run `login` and `serve` against the same state at the same time. A headless service needs the remote helper; do not fake a successful sign-in.
 
@@ -68,6 +72,8 @@ The scan downloads available files automatically into `<school>/<course-folder>/
 ## 5. Connect the user's assistant
 
 Determine which MCP client the user is using from the environment or existing configuration. If it is unclear, ask only which client to configure. Use that client's supported MCP registration mechanism or config format.
+
+For supported local clients, run `uv run courselink connect --client CLIENT` (repeat `--client` for more than one). See `connect --help` for available clients and `--print` to preview without writing. For other clients, generate and merge the entry manually:
 
 Generate the complete client entry:
 

@@ -309,6 +309,7 @@ class Service:
                     course['folder'] = self.config.courses.get(course['id'])
                 self.store.save_courses(courses)
                 enrolled = {course['id'] for course in courses}
+                report['enrolled_course_ids'] = sorted(enrolled)
                 tasks = []
                 for course in self.config.courses:
                     if course not in enrolled:

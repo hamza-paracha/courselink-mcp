@@ -2,11 +2,13 @@
 
 For agent-assisted setup, ask your coding agent to follow [AGENTS.md](../AGENTS.md). It handles installation, course discovery, and MCP configuration; you sign in and select your courses.
 
-Monitor University of Guelph CourseLink, keep versioned downloads, and search course materials through an MCP client. Run it on your own Mac or Linux machine and sign in with your own account in a dedicated browser window.
+Monitor your school's D2L Brightspace, keep versioned downloads, and search course materials through an MCP client. Run it on your own Mac or Linux machine and sign in with your own account in a dedicated browser window.
 
 The monitor indexes accessible content, assignment instructions, announcements, calendar events, and quiz metadata. It preserves file revisions, records changes, and extracts text from PDFs, Office documents, text files, and ZIP members. CourseLink access is read-only.
 
 ## Quick start
+
+For the one-line installer, see [Quick start](../README.md#quick-start). From a clone, `uv run courselink setup` guides the whole setup. The following section shows the equivalent manual steps.
 
 Requires Python 3.11–3.14, [uv](https://docs.astral.sh/uv/), and macOS or Linux. On Windows, use WSL with a graphical browser environment; native Windows is not supported because the CLI uses POSIX file locking.
 
@@ -16,11 +18,14 @@ cd courselink-mcp
 uv sync --locked
 uv run playwright install chromium
 uv run courselink init
+uv run courselink school
 ```
 
 On Linux, install Chromium's system dependencies if needed with `uv run playwright install --with-deps chromium`.
 
 `init` prints the location of your private `config.json`. By default, configuration and browser state live in `~/Library/Application Support/CourseLink MCP`. Set `COURSELINK_STATE_DIR` to choose another location, using the same value for every command and MCP client.
+
+Existing installs default to University of Guelph if they do not specify a Brightspace origin. Use `courselink school NAME_OR_URL` before sign-in to select another school. A Brightspace URL is reduced to its HTTPS origin and verified against its API. Non-preset school names are sent to D2L's public directory; a school URL is not. To monitor another school once course data or selections exist, use a separate `COURSELINK_STATE_DIR` and a different private `port` if both monitors will be running.
 
 A new installation starts with **no courses selected**. Sign in, start the background monitor, and discover your courses:
 
@@ -46,6 +51,14 @@ Use `uv run courselink serve` when you prefer a foreground monitor. Background s
 
 ## Connect an MCP client
 
+Register a supported local client without editing its config by hand:
+
+```sh
+courselink connect --client claude-desktop --client cursor
+```
+
+Options are `claude-desktop`, `claude-code`, `codex`, `chatgpt` (Codex-based desktop app only), `gemini` (Gemini CLI), and `cursor`. Add `--print` to preview without writes. If an existing config needs to change, it is backed up beside the original. Reload the client and confirm the CourseLink tools appear.
+
 Generate a ready-to-use client entry with your own paths:
 
 ```sh
@@ -57,6 +70,15 @@ Merge the resulting `courselink` entry into your MCP client's private configurat
 Alternatively, adapt [mcp-client.json](../examples/mcp-client.json), replacing its example clone path. If you use a custom `COURSELINK_STATE_DIR`, include that same value in the client's environment. The generated entry already includes it.
 
 Plain `courselink stdio` connects to an existing monitor. `courselink stdio --start-service` starts a missing local monitor; it deliberately rejects custom server URL/token overrides. Use plain stdio for those remote configurations.
+
+### Setup CLI reference
+
+| Command | Purpose |
+| --- | --- |
+| `courselink setup [--school NAME_OR_URL] [--client CLIENT ...] [--skip-login]` | Initialize state, install Chromium if needed, sign in, start the monitor, discover and select courses, and register clients. Repeat `--client` for more than one client. `--skip-login` starts the monitor without waiting for sign-in or prompting for courses. |
+| `courselink school [NAME_OR_URL]` | Show the configured school, or verify and save a school by name or HTTPS URL. Ambiguous names prompt for a choice in a terminal; otherwise they list candidate URLs and exit. |
+| `courselink connect --client CLIENT [--client CLIENT ...] [--print]` | Register only the CourseLink entry in one or more client configs, or preview it with `--print`. |
+| `courselink mcp-config` | Print the equivalent config entry for manual registration. |
 
 Try asking your client to check for new assignments, find a lab's instructions, search downloaded documents, or list recently updated files. Course IDs and your configured folder names both work as course filters. Cached lists, changes, document search, and status include `freshness`: the last successful check time, its age, whether the latest scan completed, and whether a refresh is due. Routine “anything new?”, “anything new now?”, and “check for updates” questions use `list_changes` with the saved cursor, follow pagination, and report when CourseLink was last checked. Return the cache immediately, including while a scan is running or overdue; explain stale/partial coverage or an expired session instead of forcing a scan. An empty change list is not proof of no updates beyond that coverage. Only when the user explicitly asks to force a refresh, rescan, or bypass the cache, call `check_now(force_refresh=True)` and wait for a new completed scan before answering. These instructions are shared by the HTTP, stdio, and computer bridges. Reconnect clients after updating the server so they reload instructions and tool descriptions.
 
@@ -189,7 +211,7 @@ uv run python scripts/remote-login.py \
   --state-dir /absolute/server/state/path
 ```
 
-The server state directory must already exist. The helper signs in locally with a temporary browser profile, sends the CourseLink session over SSH, and restarts the user service. It uses `courselink.service` unless you pass `--service`. Its temporary profile is removed afterward. Neither passwords nor session contents are printed.
+The server state directory must already exist, and both the local and remote state must be configured for the same school. The helper signs in locally with a temporary browser profile, sends the Brightspace session over SSH, and restarts the user service. It uses `courselink.service` unless you pass `--service`. Its temporary profile is removed afterward. Neither passwords nor session contents are printed.
 
 To copy remote downloads and metadata into your own local folders, configure the local private course mappings, then provide your server details:
 

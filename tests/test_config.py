@@ -1,6 +1,8 @@
 import json
 import stat
 
+import pytest
+
 from courselink_mcp.config import Config
 
 
@@ -27,6 +29,27 @@ def test_existing_user_configuration_survives_upgrade(tmp_path, monkeypatch):
     config = Config.load()
     assert config.courses == {'123456': 'example-course'}
     assert config.school == tmp_path / 'custom-downloads'
+    assert config.base_url == 'https://courselink.uoguelph.ca'
+    assert path.read_bytes() == original
+
+
+def test_school_configuration_normalizes_and_preserves_settings(tmp_path, monkeypatch):
+    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    config = Config.load()
+    config.update_courses({'123456': 'example-course'})
+    config.update_school('https://LMS.example.edu:443/d2l/home?query=yes#fragment', ' Example University ')
+    path = tmp_path / 'config.json'
+    original = path.read_bytes()
+    assert Config.load().school_name == 'Example University'
+    assert Config.load().courses == {'123456': 'example-course'}
+    assert config.base_url == json.loads(original)['base_url'] == 'https://lms.example.edu'
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    for invalid in ('http://lms.example.edu', 'lms.example.edu', 'https://', '',
+                    None, 'https://user@lms.example.edu', 'https://bad example.edu', 'https://example.edu:99999'):
+        with pytest.raises(ValueError, match='HTTPS'):
+            config.update_school(invalid)
+    with pytest.raises(ValueError, match='school_name'):
+        config.update_school('https://lms.example.edu', '')
     assert path.read_bytes() == original
 
 
@@ -44,6 +67,18 @@ def test_course_configuration_is_atomic_and_preserves_settings(tmp_path, monkeyp
     assert saved.courses == {'123456': 'example-course', '123457': 'second-course'}
     assert saved.school == config.school and saved.poll_seconds == config.poll_seconds
     assert stat.S_IMODE((tmp_path / 'config.json').stat().st_mode) == 0o600
+
+
+def test_course_updates_merge_onto_current_config_instead_of_stale_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    stale = Config.load()
+    Config.load().update_courses({'123': 'concurrent-selection'})
+    with pytest.raises(ValueError, match='unique folder'):
+        stale.update_courses({'456': 'concurrent-selection'})
+    stale.update_courses({'456': 'setup-selection'})
+    assert stale.courses == Config.load().courses == {
+        '123': 'concurrent-selection', '456': 'setup-selection',
+    }
 
 
 def test_existing_private_file_modes_are_repaired_without_replacing_contents(tmp_path, monkeypatch):
