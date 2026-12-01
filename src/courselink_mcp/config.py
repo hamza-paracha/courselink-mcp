@@ -1,10 +1,36 @@
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
+import ipaddress
 import json
 import os
+import re
 import secrets
 import stat
 import tempfile
+from urllib.parse import urlsplit
+
+
+DEFAULT_BASE_URL = 'https://courselink.uoguelph.ca'
+
+
+def normalize_origin(value: str) -> str:
+    error = 'base_url must be an HTTPS Brightspace URL without credentials.'
+    if not isinstance(value, str) or any(c.isspace() or ord(c) < 32 for c in value.strip()):
+        raise ValueError(error)
+    try:
+        parsed = urlsplit(value.strip())
+        host, port = parsed.hostname, parsed.port
+        if parsed.scheme != 'https' or not host or parsed.username is not None or port == 0:
+            raise ValueError
+        if ':' in host:
+            host = f'[{ipaddress.IPv6Address(host)}]'
+        else:
+            host = host.rstrip('.').encode('idna').decode('ascii').lower()
+            if not re.fullmatch(r'[a-z0-9-]+(?:\.[a-z0-9-]+)*', host):
+                raise ValueError
+    except (ValueError, UnicodeError):
+        raise ValueError(error) from None
+    return f'https://{host}' + (f':{port}' if port not in (None, 443) else '')
 
 
 def state_dir() -> Path:
@@ -23,7 +49,7 @@ def protect_private_file(path):
 class Config:
     state: Path
     school: Path
-    base_url: str = 'https://courselink.uoguelph.ca'
+    base_url: str = DEFAULT_BASE_URL
     port: int = 8765
     poll_seconds: int = 300
     keepalive_seconds: int = 60
@@ -33,6 +59,12 @@ class Config:
     download_concurrency: int = 3
     api_concurrency: int = 2
     courses: dict[str, str] = field(default_factory=dict)
+    school_name: str | None = None
+
+    @property
+    def school_label(self):
+        return self.school_name or ('University of Guelph' if self.base_url == DEFAULT_BASE_URL
+                                    else urlsplit(self.base_url).netloc)
 
     @classmethod
     def load(cls):
@@ -73,8 +105,12 @@ class Config:
                 raise ValueError(f'{name} must be a positive integer within the supported range.')
         if type(self.headless) is not bool:
             raise ValueError('headless must be true or false.')
-        if self.base_url != 'https://courselink.uoguelph.ca':
-            raise ValueError('This integration is restricted to Guelph CourseLink.')
+        self.base_url = normalize_origin(self.base_url)
+        if self.school_name is not None:
+            if (not isinstance(self.school_name, str) or not self.school_name.strip()
+                    or any(not c.isprintable() for c in self.school_name)):
+                raise ValueError('school_name must be a nonempty printable name.')
+            self.school_name = self.school_name.strip()
         if self.poll_seconds < 60 or self.keepalive_seconds < 30:
             raise ValueError('Poll at least 60 seconds apart; keepalive at least 30 seconds.')
         if self.file_check_seconds < self.poll_seconds:
@@ -96,10 +132,23 @@ class Config:
 
     def update_courses(self, courses):
         """Merge course selections without exposing or replacing unrelated settings."""
-        candidate = replace(self, courses={**self.courses, **courses}).validate()
         path = self.state / 'config.json'
         settings = json.loads(path.read_text())
+        current = replace(self, courses=settings.get('courses', {})).validate()
+        candidate = replace(current, courses={**current.courses, **courses}).validate()
         settings['courses'] = candidate.courses
+        self._write_settings(path, settings)
+        self.courses = candidate.courses
+
+    def update_school(self, base_url, school_name=None):
+        candidate = replace(self, base_url=base_url, school_name=school_name).validate()
+        path = self.state / 'config.json'
+        settings = json.loads(path.read_text())
+        settings.update(base_url=candidate.base_url, school_name=candidate.school_name)
+        self._write_settings(path, settings)
+        self.base_url, self.school_name = candidate.base_url, candidate.school_name
+
+    def _write_settings(self, path, settings):
         temporary = None
         try:
             with tempfile.NamedTemporaryFile(mode='w', dir=self.state, suffix='.tmp', delete=False) as handle:
@@ -110,7 +159,6 @@ class Config:
         finally:
             if temporary and temporary.exists():
                 temporary.unlink()
-        self.courses = candidate.courses
 
     def token(self) -> str:
         path = self.state / 'server-token'

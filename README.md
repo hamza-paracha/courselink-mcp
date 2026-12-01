@@ -2,7 +2,7 @@
 
 <p align="center"><img src="assets/alfred-courselink.png" alt="Alfred smashes the CourseLink logo with a mallet and says “downloaded.”" width="560"></p>
 
-**Find out what’s due, what changed, and where the instructions are.** CourseLink MCP connects your University of Guelph CourseLink account to an MCP-compatible assistant. It monitors the courses you choose, downloads files in the background, and keeps older versions when files change.
+**Find out what’s due, what changed, and where the instructions are.** CourseLink MCP connects your school's D2L Brightspace account to an MCP-compatible assistant. It monitors the courses you choose, downloads files in the background, and keeps older versions when files change.
 
 [Quick start](#quick-start) · [Setup and tool reference](docs/setup.md) · [Remote hosting and Mac sync](#run-it-on-a-server)
 
@@ -20,26 +20,39 @@ CourseLink access is read-only. Routine updates come from a local cache, so the 
 
 ## Quick start
 
-You’ll need macOS or Linux, Python 3.11–3.14, and [uv](https://docs.astral.sh/uv/). Clone this repository, then run these commands from its root.
+On macOS or Linux, run this in a terminal:
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/hamza-paracha/courselink-mcp/main/install.sh | sh
+```
+
+Choose your school, sign in and complete MFA in Chromium, then select the courses and clients you want to use. Downloads default to the private state directory. The monitor and client connection stay on your computer.
+
+Already have [uv](https://docs.astral.sh/uv/)? You can also try the setup without cloning:
+
+```sh
+uvx --from git+https://github.com/hamza-paracha/courselink-mcp courselink setup
+```
+
+Use the installer for a durable MCP connection: entries made by `uvx` reference its cache, which can be cleared. For agent-assisted setup, see [AGENTS.md](AGENTS.md).
+
+## Schools
+
+Use any school that runs D2L Brightspace and allows access to its Brightspace APIs. Enter your school's Brightspace URL directly, or search by institution name. Presets include Guelph, McMaster, Queen's, Carleton, and Waterloo. Non-preset name searches send the name to D2L's public directory; direct URLs do not. If the directory does not list your school, use its Brightspace URL.
+
+`courselink school` shows the current school. Existing Guelph setups keep working. For another school, use a separate private state directory if you already have a course catalog or selections.
+
+## Supported clients
+
+Setup can register the local MCP server with Claude Desktop, Claude Code, Codex, the Codex-based ChatGPT desktop app, Gemini CLI, and Cursor. For example, run `courselink connect --client claude-desktop --client cursor` and reload the clients. The ChatGPT web app is not a local stdio client. Other local MCP clients can use `courselink mcp-config`.
+
+## Develop from a clone
 
 ```sh
 uv sync --locked
-uv run playwright install chromium
-uv run courselink init
-uv run courselink login
-uv run courselink start
+uv run courselink setup
+uv run pytest -q
 ```
-
-Sign in and complete MFA in the dedicated browser window when `login` opens. After the monitor finishes discovering your courses, run:
-
-```sh
-uv run courselink courses
-uv run courselink configure --course 123456=example-course
-uv run courselink check
-uv run courselink mcp-config
-```
-
-Replace `123456` with a course ID from the list. Add the generated MCP entry to your client and reconnect. For guided setup, ask your coding assistant to follow [AGENTS.md](AGENTS.md).
 
 ## Run it on a server
 

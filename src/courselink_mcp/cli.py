@@ -1,16 +1,18 @@
 import argparse
 import asyncio
-import fcntl
 import json
 import logging
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
 import httpx
 
-from .config import Config
+from . import clients
+from .config import Config, state_dir
+from .setup import connect_clients, guided_setup, profile_lock, set_school
 
 
 def main():
@@ -41,8 +43,35 @@ def main():
     fetch.add_argument('item_id')
     fetch.add_argument('--output', type=Path, required=True)
     sub.add_parser('init', help='Create config and protected server token')
+    school = sub.add_parser('school', help='Show or select a Brightspace school')
+    school.add_argument('school', nargs='?', metavar='NAME_OR_URL')
+    connect = sub.add_parser('connect', help='Register the local monitor with an MCP client')
+    connect.add_argument('--client', choices=clients.CLIENTS, action='append', required=True)
+    connect.add_argument('--print', action='store_true', dest='dry_run', help='Show the entry without writing anything')
+    setup = sub.add_parser('setup', help='Install the browser, sign in, choose courses, and connect MCP clients')
+    setup.add_argument('--school', metavar='NAME_OR_URL')
+    setup.add_argument('--client', choices=clients.CLIENTS, action='append')
+    setup.add_argument('--skip-login', action='store_true', help='Skip sign-in and course selection')
     args = parser.parse_args()
+    if args.command == 'connect' and args.dry_run:
+        connect_clients(state_dir(), args.client, dry_run=True)
+        return
     config = Config.load()
+    if args.command in ('school', 'connect', 'setup'):
+        try:
+            if args.command == 'school':
+                if args.school is not None:
+                    set_school(config, args.school)
+                print(f'{config.school_label} ({config.base_url})')
+            elif args.command == 'connect':
+                connect_clients(config.state, args.client)
+            else:
+                guided_setup(config, args.school, args.client, args.skip_login)
+        except (ValueError, RuntimeError, OSError, EOFError, subprocess.SubprocessError, httpx.HTTPError) as exc:
+            parser.exit(1, f'{args.command}: {exc}\n')
+        except KeyboardInterrupt:
+            parser.exit(130, '\nCancelled. Any steps already saved still apply.\n')
+        return
     if args.command == 'configure':
         try:
             mappings = dict(pair.split('=', 1) for pair in args.course)
@@ -52,9 +81,7 @@ def main():
         print('Courses saved. The next scan will apply them; run courselink check to scan now.')
         return
     if args.command == 'mcp-config':
-        entry = {'command': os.path.abspath(sys.executable),
-                 'args': ['-m', 'courselink_mcp.cli', 'stdio', '--start-service'],
-                 'env': {'COURSELINK_STATE_DIR': str(config.state.resolve())}}
+        entry = clients.mcp_entry(config.state)
         print(json.dumps({'mcpServers': {'courselink': entry}}, indent=2))
         return
     if args.command == 'start' or (args.command == 'stdio' and args.start_service):
@@ -91,21 +118,20 @@ def main():
         stdio(config)
         return
     if args.command in ('serve', 'login'):
-        # A profile can only have one owner; fail cleanly instead of corrupting sessions.
-        lock = (config.state / 'service.lock').open('a')
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            sys.exit('CourseLink is already running. Use the open_login MCP tool instead.')
-        if args.command == 'login':
-            from .login import login
-            asyncio.run(login())
-        else:
-            import uvicorn
-            from .server import create_app
-            logging.basicConfig(level=logging.INFO)
-            uvicorn.run(create_app(config), host=os.environ.get('COURSELINK_BIND', '127.0.0.1'),
-                        port=config.port, access_log=False)
+            with profile_lock(config):
+                if args.command == 'login':
+                    from .login import login
+                    asyncio.run(login())
+                else:
+                    import uvicorn
+                    from .server import create_app
+                    logging.basicConfig(level=logging.INFO)
+                    config = Config.load()
+                    uvicorn.run(create_app(config), host=os.environ.get('COURSELINK_BIND', '127.0.0.1'),
+                                port=config.port, access_log=False)
+        except ValueError as exc:
+            sys.exit(str(exc))
         return
     base = os.environ.get('COURSELINK_SERVER_URL', f'http://127.0.0.1:{config.port}').rstrip('/')
     token = os.environ.get('COURSELINK_SERVER_TOKEN') or config.token()
