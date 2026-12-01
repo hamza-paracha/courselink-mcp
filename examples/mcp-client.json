@@ -3,7 +3,7 @@
     "brightside": {
       "command": "uv",
       "args": [
-        "--directory", "/absolute/path/to/brightside-mcp",
+        "--directory", "/absolute/path/to/brightside",
         "run", "--locked", "brightside", "stdio", "--start-service"
       ]
     }

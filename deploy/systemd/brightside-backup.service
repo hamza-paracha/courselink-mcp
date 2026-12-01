@@ -3,8 +3,8 @@ Description=Back up the Brightside catalog and verify its integrity
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/brightside-mcp
-ExecStart=%h/brightside-mcp/.venv/bin/python -m brightside_mcp.maintenance backup
+WorkingDirectory=%h/brightside
+ExecStart=%h/brightside/.venv/bin/python -m brightside_mcp.maintenance backup
 TimeoutStartSec=300
 UMask=0077
 NoNewPrivileges=true

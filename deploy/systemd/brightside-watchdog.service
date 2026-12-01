@@ -3,9 +3,9 @@ Description=Check Brightside workers and recover a stuck monitor
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/brightside-mcp
+WorkingDirectory=%h/brightside
 # Add --tunnel only if brightside-tunnel.service exposes localhost:8080/readyz.
-ExecStart=%h/brightside-mcp/.venv/bin/python -m brightside_mcp.maintenance watchdog
+ExecStart=%h/brightside/.venv/bin/python -m brightside_mcp.maintenance watchdog
 TimeoutStartSec=180
 UMask=0077
 NoNewPrivileges=true

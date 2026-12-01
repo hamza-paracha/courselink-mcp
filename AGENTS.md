@@ -7,7 +7,7 @@ Follow this runbook when someone asks you to set up Brightside MCP from this rep
 Use the operating system's package manager or the [official uv installer](https://docs.astral.sh/uv/getting-started/installation/) if uv is missing. Then install a durable copy:
 
 ```sh
-uv tool install --python 3.13 git+https://github.com/hamza-paracha/brightside-mcp
+uv tool install --python 3.13 git+https://github.com/hamza-paracha/brightside
 BRIGHTSIDE="$(uv tool dir --bin)/brightside"
 ```
 

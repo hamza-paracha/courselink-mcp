@@ -30,9 +30,9 @@ brightside = "brightside_mcp.cli:main"
 courselink = "brightside_mcp.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/hamza-paracha/brightside-mcp"
-Documentation = "https://github.com/hamza-paracha/brightside-mcp/blob/main/docs/setup.md"
-Issues = "https://github.com/hamza-paracha/brightside-mcp/issues"
+Homepage = "https://github.com/hamza-paracha/brightside"
+Documentation = "https://github.com/hamza-paracha/brightside/blob/main/docs/setup.md"
+Issues = "https://github.com/hamza-paracha/brightside/issues"
 
 [build-system]
 requires = ["hatchling"]

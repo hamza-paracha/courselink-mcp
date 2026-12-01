@@ -14,7 +14,7 @@ Requires Python 3.11–3.14, [uv](https://docs.astral.sh/uv/), and macOS or Linu
 
 ```sh
 git clone <repository-url>
-cd brightside-mcp
+cd brightside
 uv sync --locked
 uv run playwright install chromium
 uv run brightside init
@@ -182,7 +182,7 @@ The state directory is protected with owner-only permissions. The service binds 
 
 ## Optional Linux service
 
-Clone into `~/brightside-mcp`, install dependencies and Chromium, then initialize and sign in using the intended server state location:
+Clone into `~/brightside`, install dependencies and Chromium, then initialize and sign in using the intended server state location:
 
 ```sh
 uv run brightside init

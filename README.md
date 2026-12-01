@@ -6,7 +6,7 @@ Ask your AI assistant what's due, what changed, or where to find an assignment i
 
 Give your coding agent this prompt:
 
-> Set up Brightside MCP for me from https://github.com/hamza-paracha/brightside-mcp. Follow its [AGENTS.md](AGENTS.md). My school is `<school name or Brightspace URL>`. Monitor all my current courses.
+> Set up Brightside MCP for me from https://github.com/hamza-paracha/brightside. Follow its [AGENTS.md](AGENTS.md). My school is `<school name or Brightspace URL>`. Monitor all my current courses.
 
 Replace the school placeholder and change the course scope if you want fewer courses. The agent must be able to run commands on your computer; a cloud-only chat bot can't open your sign-in browser. You'll sign in and complete MFA yourself.
 
@@ -15,13 +15,13 @@ Replace the school placeholder and change the course scope if you want fewer cou
 On macOS or Linux, run:
 
 ```sh
-curl -LsSf https://raw.githubusercontent.com/hamza-paracha/brightside-mcp/main/install.sh | sh
+curl -LsSf https://raw.githubusercontent.com/hamza-paracha/brightside/main/install.sh | sh
 ```
 
 Already have [uv](https://docs.astral.sh/uv/)? Try it without cloning:
 
 ```sh
-uvx --from git+https://github.com/hamza-paracha/brightside-mcp brightside setup
+uvx --from git+https://github.com/hamza-paracha/brightside brightside setup
 ```
 
 Use the installer for a lasting connection: clearing uv's cache can break client entries created by `uvx`.

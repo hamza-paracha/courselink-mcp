@@ -13,7 +13,7 @@ if ! command -v uv >/dev/null 2>&1; then
     trap - EXIT HUP INT TERM
 fi
 
-uv tool install --force --python 3.13 git+https://github.com/hamza-paracha/brightside-mcp
+uv tool install --force --python 3.13 git+https://github.com/hamza-paracha/brightside
 tool="$(uv tool dir --bin)/brightside"
 if [ ! -t 0 ] && ( : </dev/tty ) 2>/dev/null; then
     exec "$tool" setup "$@" </dev/tty
