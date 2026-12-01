@@ -90,12 +90,15 @@ def test_setup_reuses_authenticated_service_and_discovers_courses(private_state,
     def handler(request):
         if request.url.path == '/api/status':
             return httpx.Response(200, json={'session': {'state': 'authenticated'}, 'last_scan': {
-                'started_at': len(scan_requests), 'finished_at': 'complete'}})
+                'started_at': len(scan_requests), 'finished_at': 'complete',
+                'enrolled_course_ids': [course['id'] for course in courses]}})
         if request.url.path == '/api/scan':
             scan_requests.append(json.loads(request.content))
             return httpx.Response(200, json={'queued': True})
         assert request.url.path == '/api/courses'
-        return httpx.Response(200, json={'courses': courses})
+        return httpx.Response(200, json={'courses': [
+            *courses, {'id': '456', 'name': 'Dropped Course', 'code': 'OLD 1000'},
+        ]})
 
     real_client = httpx.Client
     monkeypatch.setattr(setup.httpx, 'Client',
@@ -106,9 +109,11 @@ def test_setup_reuses_authenticated_service_and_discovers_courses(private_state,
     monkeypatch.setattr('builtins.input', lambda prompt: '' if prompt.startswith('School name') else 'all')
     setup.guided_setup(config, selected_clients=[])
     assert install_requests == ['chromium']
+    output = capsys.readouterr().out
+    assert 'Dropped Course' not in output
     if courses:
         assert Config.load().courses == {'123': 'exam-1000'}
         assert len(scan_requests) == 2
     else:
-        assert 'No courses were discovered.' in capsys.readouterr().out
+        assert 'No courses were discovered.' in output
         assert len(scan_requests) == 1

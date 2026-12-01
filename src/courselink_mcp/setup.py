@@ -144,7 +144,12 @@ def _discover_courses(client):
             error['section'] in ('scan', 'session') for error in errors
         ):
             raise ValueError('Course discovery did not finish. Run courselink status for details.')
-    return _operation(client, 'GET', 'courses')['courses']
+    if 'enrolled_course_ids' not in report:
+        raise ValueError('The monitor did not report current enrollments. Restart it with the current '
+                         'CourseLink version and rerun setup.')
+    enrolled = set(report['enrolled_course_ids'])
+    return [course for course in _operation(client, 'GET', 'courses')['courses']
+            if course['id'] in enrolled]
 
 
 def _course_mappings(config, selected):
