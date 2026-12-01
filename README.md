@@ -2,6 +2,14 @@
 
 Ask your AI assistant what's due, what changed, or where to find an assignment in D2L Brightspace. CourseLink MCP monitors only the courses you choose, and it never submits work or changes anything in Brightspace.
 
+## Let your AI set it up
+
+Give your coding agent this prompt:
+
+> Set up CourseLink MCP for me from https://github.com/hamza-paracha/courselink-mcp. Follow its [AGENTS.md](AGENTS.md). My school is `<school name or Brightspace URL>`. Monitor all my current courses.
+
+Replace the school placeholder and change the course scope if you want fewer courses. The agent must be able to run commands on your computer; a cloud-only chat bot can't open your sign-in browser. You'll sign in and complete MFA yourself.
+
 ## Quick start
 
 On macOS or Linux, run:

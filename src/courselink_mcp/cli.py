@@ -19,7 +19,8 @@ def main():
     bridge = sub.add_parser('stdio', help='MCP stdio bridge to the monitor')
     bridge.add_argument('--start-service', action='store_true', help='Start the local monitor if needed')
     sub.add_parser('start', help='Start the local monitor in the background if needed')
-    sub.add_parser('courses', help='List discovered courses and IDs')
+    courses = sub.add_parser('courses', help='List discovered courses and IDs')
+    courses.add_argument('--json', action='store_true', help='Print JSON (the default)')
     grades = sub.add_parser('grades', help='Read grades through the running service; never starts it')
     grades.add_argument('--course', default=None, help='Monitored course ID or folder abbreviation')
     grades.add_argument('--json', action='store_true', help='Print the complete structured result')
@@ -32,7 +33,8 @@ def main():
     sync.add_argument('--course', default=None)
     sub.add_parser('sync-results', help='Download completed cloud ZIPs while this computer is online')
     sub.add_parser('login', help='Sign in once before starting the service')
-    sub.add_parser('status', help='Read service health')
+    status = sub.add_parser('status', help='Read service health')
+    status.add_argument('--json', action='store_true', help='Print JSON (the default)')
     check = sub.add_parser('check', help='Queue a fresh scan')
     check.add_argument('--verify-files', action='store_true', help='Recheck every downloadable file, including unchanged metadata')
     fetch = sub.add_parser('fetch', help='Download an item from the server to this machine')
@@ -48,7 +50,24 @@ def main():
     setup.add_argument('--school', metavar='NAME_OR_URL')
     setup.add_argument('--client', choices=clients.CLIENTS, action='append')
     setup.add_argument('--skip-login', action='store_true', help='Skip sign-in and course selection')
+    setup.add_argument('--yes', action='store_true', help='Never prompt in the terminal; browser sign-in is still required')
+    selection = setup.add_mutually_exclusive_group()
+    selection.add_argument('--course', action='append', metavar='ID=FOLDER', help='Select a course and folder (repeatable)')
+    selection.add_argument('--all-current-courses', action='store_true', help='Select all current enrollments')
     args = parser.parse_args()
+    mappings = None
+    if args.command == 'setup':
+        if args.yes and not (args.school or '').strip():
+            setup.error('--yes requires --school NAME_OR_URL.')
+        if args.skip_login and (args.course or args.all_current_courses):
+            setup.error('--skip-login cannot be combined with --course or --all-current-courses.')
+        if args.yes and not (args.skip_login or args.course or args.all_current_courses):
+            setup.error('--yes requires --course ID=FOLDER or --all-current-courses (or --skip-login).')
+        if args.course:
+            try:
+                mappings = dict(pair.split('=', 1) for pair in args.course)
+            except ValueError:
+                setup.error('--course must be ID=FOLDER.')
     if args.command == 'connect' and args.dry_run:
         from .setup import connect_clients
         connect_clients(state_dir(), args.client, dry_run=True)
@@ -68,7 +87,8 @@ def main():
             elif args.command == 'connect':
                 setup.connect_clients(config.state, args.client)
             else:
-                setup.guided_setup(config, args.school, args.client, args.skip_login)
+                setup.guided_setup(config, args.school, args.client, args.skip_login, yes=args.yes,
+                                   course_mappings=mappings, all_current_courses=args.all_current_courses)
         except (ValueError, RuntimeError, OSError, EOFError, subprocess.SubprocessError, httpx.HTTPError) as exc:
             parser.exit(1, f'{args.command}: {exc}\n')
         except KeyboardInterrupt:

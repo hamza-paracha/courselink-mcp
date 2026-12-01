@@ -1,0 +1,8 @@
+# CourseLink MCP
+
+> Connect a local MCP client to a student's D2L Brightspace courses with read-only access.
+
+## Agent setup
+
+- [AGENTS.md](AGENTS.md): Install, guide the user through browser sign-in, configure the client, and verify the connection.
+- [Setup and tool reference](docs/setup.md): CLI commands, remote setup, and MCP tools.

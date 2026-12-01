@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import contextmanager
+from dataclasses import replace
 import fcntl
 import json
 from pathlib import Path
@@ -42,12 +43,14 @@ def choose(prompt, options, multiple=False):
         print('Choose a listed number.' if not multiple else 'Choose listed numbers separated by commas, or all.')
 
 
-def set_school(config, value):
+def set_school(config, value, *, noninteractive=False):
     selected = schools.resolve(value)
     if isinstance(selected, list):
         labels = [f'{school.name} ({school.base_url})' for school in selected]
-        if not sys.stdin.isatty():
-            raise ValueError('Multiple schools matched. Run courselink school with one of these URLs:\n'
+        if noninteractive or not sys.stdin.isatty():
+            instruction = ('Rerun setup with --school set to one of these URLs' if noninteractive
+                           else 'Run courselink school with one of these URLs')
+            raise ValueError(f'Multiple schools matched. {instruction}:\n'
                              + '\n'.join(labels))
         index, = choose('Choose a school by number: ', labels)
         selected = schools.verify(selected[index])
@@ -67,7 +70,8 @@ def install_chromium():
     with sync_playwright() as playwright:
         installed = Path(playwright.chromium.executable_path).is_file()
     if not installed:
-        subprocess.run([sys.executable, '-m', 'playwright', 'install', 'chromium'], check=True)
+        subprocess.run([sys.executable, '-m', 'playwright', 'install', 'chromium'], check=True,
+                       stdin=subprocess.DEVNULL)
 
 
 def connect_clients(state, selected, dry_run=False):
@@ -123,7 +127,7 @@ def _login_running(client, config):
           'Sign-in was not verified. Complete MFA and rerun setup.')
 
 
-def _discover_courses(client):
+def _discover_courses(client, *, require_current=False):
     previous = _operation(client, 'GET', 'status').get('last_scan') or {}
     _operation(client, 'POST', 'scan', json={'force_refresh': True})
 
@@ -144,6 +148,9 @@ def _discover_courses(client):
             error['section'] in ('scan', 'session') for error in errors
         ):
             raise ValueError('Course discovery did not finish. Run courselink status for details.')
+    if require_current and 'enrolled_course_ids' not in report:
+        raise ValueError('The running monitor cannot identify current enrollments. '
+                         'Restart it with the updated CourseLink, then rerun setup.')
     courses = _operation(client, 'GET', 'courses')['courses']
     if 'enrolled_course_ids' not in report:
         return courses
@@ -170,16 +177,22 @@ def _course_mappings(config, selected):
     return mappings
 
 
-def guided_setup(config, school=None, selected_clients=None, skip_login=False):
+def guided_setup(config, school=None, selected_clients=None, skip_login=False, *,
+                 yes=False, course_mappings=None, all_current_courses=False):
     from .login import login
     from .runtime import ensure_service
 
-    interactive = sys.stdin.isatty()
+    interactive = not yes and sys.stdin.isatty()
+    if course_mappings:
+        try:
+            replace(config, courses={**config.courses, **course_mappings}).validate()
+        except ValueError as exc:
+            raise ValueError(f'Invalid --course selection: {exc}') from exc
     config.token()
     if school is None and interactive:
         school = input(f'School name or Brightspace URL [keep {config.school_label}]: ').strip() or None
     if school is not None:
-        set_school(config, school)
+        set_school(config, school, noninteractive=yes)
     print(f'School: {config.school_label} ({config.base_url})')
     install_chromium()
     with httpx.Client(base_url=f'http://127.0.0.1:{config.port}', timeout=10, trust_env=False,
@@ -202,26 +215,39 @@ def guided_setup(config, school=None, selected_clients=None, skip_login=False):
         else:
             _wait(lambda: _operation(client, 'GET', 'status')['session']['state'] == 'authenticated', 120,
                   'Monitor did not verify the session. Run courselink status for details.')
-            courses = _discover_courses(client)
+            courses = _discover_courses(client, require_current=course_mappings is not None or all_current_courses)
+            mappings = {}
+            if course_mappings is not None:
+                missing = sorted(course_mappings.keys() - {str(course['id']) for course in courses})
+                if missing:
+                    raise ValueError('Not currently enrolled in --course IDs: ' + ', '.join(missing))
+                mappings = course_mappings
+            elif all_current_courses:
+                mappings = _course_mappings(config, courses)
+
             if not courses:
                 print('No courses were discovered.')
-            elif interactive:
+            elif interactive and course_mappings is None and not all_current_courses:
                 labels = [f'{course["name"]} ({course["id"]})'
                           + (' — already monitored' if str(course['id']) in config.courses else '')
                           for course in courses]
                 indices = choose('Courses to monitor (comma-separated, all, or Enter to skip): ', labels, multiple=True)
                 mappings = _course_mappings(config, [courses[i] for i in indices])
-                if mappings:
-                    config.update_courses(mappings)
-                    _operation(client, 'POST', 'scan', json={'force_refresh': True})
-                    print('Course selections saved and a scan queued.')
-            else:
+            elif course_mappings is None and not all_current_courses:
                 for course in courses:
                     print(f'{course["id"]}: {course["name"]}')
                 print('Use courselink configure --course ID=FOLDER to select courses.')
-    if selected_clients is None and interactive:
+            if mappings:
+                config.update_courses(mappings)
+                _operation(client, 'POST', 'scan', json={'force_refresh': True})
+                print('Course selections saved and a scan queued.')
+    if selected_clients is None and (interactive or yes):
         detected = clients.detected_clients()
-        if detected:
+        if yes:
+            selected_clients = detected
+            if not detected:
+                print('No MCP clients detected. Rerun with --client CLIENT or use courselink mcp-config.')
+        elif detected:
             indices = choose('Detected clients (comma-separated, all, or Enter to skip): ', detected, multiple=True)
             selected_clients = [detected[i] for i in indices]
         else:

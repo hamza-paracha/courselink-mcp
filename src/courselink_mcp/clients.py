@@ -132,7 +132,7 @@ def connect(client, entry):
             backup = Path(handle.name)
     if binary:
         subprocess.run([binary, 'mcp', 'add-json', '--scope', 'user', 'courselink',
-                        json.dumps(entry)], check=True)
+                        json.dumps(entry)], check=True, stdin=subprocess.DEVNULL)
     else:
         _write_private(path, updated)
     return path, backup
