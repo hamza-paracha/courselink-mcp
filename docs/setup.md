@@ -23,7 +23,7 @@ uv run courselink school
 
 On Linux, install Chromium's system dependencies if needed with `uv run playwright install --with-deps chromium`.
 
-`init` prints the location of your private `config.json`. By default, configuration and browser state live in `~/Library/Application Support/CourseLink MCP`. Set `COURSELINK_STATE_DIR` to choose another location, using the same value for every command and MCP client.
+`init` prints the location of your private `config.json`. On Linux, new installations use `$XDG_DATA_HOME/courselink-mcp` if `XDG_DATA_HOME` is absolute, or `~/.local/share/courselink-mcp` otherwise. On macOS, state stays in `~/Library/Application Support/CourseLink MCP`. Linux also keeps using that legacy directory if it already exists; no files are moved. To override these defaults, set `COURSELINK_STATE_DIR` to the same path for every command and MCP client.
 
 Existing installs default to University of Guelph if they do not specify a Brightspace origin. Use `courselink school NAME_OR_URL` before sign-in to select another school. A Brightspace URL is reduced to its HTTPS origin and verified against its API. Non-preset school names are sent to D2L's public directory; a school URL is not. To monitor another school once course data or selections exist, use a separate `COURSELINK_STATE_DIR` and a different private `port` if both monitors will be running.
 
@@ -182,14 +182,13 @@ The state directory is protected with owner-only permissions. The service binds 
 Clone into `~/courselink-mcp`, install dependencies and Chromium, then initialize and sign in using the intended server state location:
 
 ```sh
-export COURSELINK_STATE_DIR="$HOME/.local/share/courselink-mcp"
 uv run courselink init
 uv run courselink login
 ```
 
 Initial sign-in needs a graphical environment. For a headless server, use the remote login helper below from a computer with a browser. Set `"headless": true` in the server's private configuration before starting the service.
 
-[deploy/systemd/courselink.service](../deploy/systemd/courselink.service) is a user service template using the paths above. Adjust it for other installation paths, then install it:
+[deploy/systemd/courselink.service](../deploy/systemd/courselink.service) is a user service template. Adjust its clone path if needed. It uses the same state discovery as the CLI. If the systemd user manager and your shell have different environments, set `Environment="COURSELINK_STATE_DIR=/absolute/private/state/path"` in the service and any watchdog or backup units, matching the directory printed by `courselink init`. Keep any existing explicit state path when upgrading a service. Then install the unit:
 
 ```sh
 mkdir -p ~/.config/systemd/user

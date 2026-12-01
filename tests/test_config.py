@@ -3,7 +3,51 @@ import stat
 
 import pytest
 
-from courselink_mcp.config import Config
+from courselink_mcp import config as config_module
+from courselink_mcp.config import Config, state_dir
+
+
+@pytest.fixture
+def state_home(tmp_path, monkeypatch):
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.delenv('COURSELINK_STATE_DIR', raising=False)
+    monkeypatch.delenv('XDG_DATA_HOME', raising=False)
+    monkeypatch.setattr(config_module.sys, 'platform', 'linux')
+    return tmp_path
+
+
+def test_state_override_takes_precedence(state_home, monkeypatch):
+    legacy = state_home / 'Library/Application Support/CourseLink MCP'
+    legacy.mkdir(parents=True)
+    monkeypatch.setenv('XDG_DATA_HOME', str(state_home / 'xdg'))
+    monkeypatch.setenv('COURSELINK_STATE_DIR', '~/private-state')
+    assert state_dir() == state_home / 'private-state'
+
+
+def test_macos_state_path_ignores_xdg_data_home(state_home, monkeypatch):
+    monkeypatch.setattr(config_module.sys, 'platform', 'darwin')
+    monkeypatch.setenv('XDG_DATA_HOME', str(state_home / 'xdg'))
+    assert state_dir() == state_home / 'Library/Application Support/CourseLink MCP'
+
+
+def test_linux_reuses_existing_legacy_state_without_moving_it(state_home, monkeypatch):
+    legacy = state_home / 'Library/Application Support/CourseLink MCP'
+    legacy.mkdir(parents=True)
+    (legacy / 'config.json').write_text(json.dumps({'school': str(legacy / 'downloads'),
+                                                    'courses': {'123456': 'example-course'}}))
+    xdg = state_home / 'xdg'
+    monkeypatch.setenv('XDG_DATA_HOME', str(xdg))
+    assert state_dir() == legacy
+    assert Config.load().courses == {'123456': 'example-course'}
+    assert not xdg.exists()
+
+
+@pytest.mark.parametrize('xdg', [None, '', 'relative/data', '~/.my-data', 'absolute'])
+def test_linux_uses_absolute_xdg_data_home_or_the_default(state_home, monkeypatch, xdg):
+    if xdg is not None:
+        monkeypatch.setenv('XDG_DATA_HOME', str(state_home / xdg) if xdg == 'absolute' else xdg)
+    expected = state_home / ('absolute' if xdg == 'absolute' else '.local/share')
+    assert state_dir() == expected / 'courselink-mcp'
 
 
 def test_new_installation_has_no_courses_and_keeps_downloads_in_private_state(tmp_path, monkeypatch):

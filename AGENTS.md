@@ -24,7 +24,7 @@ uv run courselink init
 
 On Linux, missing browser libraries can be installed with `uv run playwright install --with-deps chromium`. Follow the environment's existing rules for privileged package installation.
 
-`init` prints the private config path. Never replace that file with a partial example. A new config has `courses: {}` and downloads under the state directory. `COURSELINK_STATE_DIR`, if already set, must have the same value in the service, CLI, and MCP client.
+`init` prints the private config path. Never replace that file with a partial example. A new config has `courses: {}` and downloads under the state directory. Linux defaults to `$XDG_DATA_HOME/courselink-mcp` (normally `~/.local/share/courselink-mcp`) unless the legacy `~/Library/Application Support/CourseLink MCP` directory exists. macOS keeps using that path. `COURSELINK_STATE_DIR`, if already set, must have the same value in the service, CLI, and MCP client.
 
 Run `uv run courselink school` to see the existing school (Guelph by default). If the user requests another school, run `uv run courselink school 'School Name or Brightspace URL'` before signing in. Use a separate private state directory for another school if a catalog or course selections already exist.
 
