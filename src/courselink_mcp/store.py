@@ -70,6 +70,7 @@ class Store:
         self.fts = False
         try:
             with self.db:
+                self.db.execute('BEGIN IMMEDIATE')
                 for table, key, fields in [('documents', 'version_id', ['text']),
                                             ('items', 'rowid', ['title', 'data'])]:
                     index = table + '_fts'
@@ -85,8 +86,9 @@ class Store:
                         BEGIN INSERT INTO {index}(rowid,{columns}) VALUES(new.{key},{new}); END""")
                     self.db.execute(f"""CREATE TRIGGER IF NOT EXISTS {index}_delete AFTER DELETE ON {table}
                         BEGIN INSERT INTO {index}({index},rowid,{columns}) VALUES('delete',old.{key},{old}); END""")
+                    self.db.execute(f'DROP TRIGGER IF EXISTS {index}_update_content')
                     self.db.execute(f'DROP TRIGGER IF EXISTS {index}_update')
-                    self.db.execute(f"""CREATE TRIGGER IF NOT EXISTS {index}_update_content
+                    self.db.execute(f"""CREATE TRIGGER {index}_update
                         AFTER UPDATE OF {columns} ON {table}
                         BEGIN INSERT INTO {index}({index},rowid,{columns}) VALUES('delete',old.{key},{old});
                         INSERT INTO {index}(rowid,{columns}) VALUES(new.{key},{new}); END""")

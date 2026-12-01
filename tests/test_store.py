@@ -105,6 +105,45 @@ def test_reconcile_unchanged_items_refreshes_seen_without_reindexing(tmp_path, m
     store.close()
 
 
+@pytest.mark.parametrize('previous_trigger_name', ['_update', '_update_content'])
+def test_fts_update_triggers_survive_monitor_downgrade(tmp_path, previous_trigger_name):
+    path = tmp_path / 'db'
+    store = Store(path)
+    if not store.fts:
+        store.close()
+        pytest.skip('SQLite lacks FTS5 with trigram support')
+
+    row = content(title='Laboratory instructions')
+    store.reconcile('1', 'content', [row])
+    indexes = [('documents', 'version_id', 'text'), ('items', 'rowid', 'title,data')]
+    for table, _, _ in indexes:
+        index = table + '_fts'
+        name, definition = store.db.execute(
+            'SELECT name, sql FROM sqlite_master WHERE type=? AND name GLOB ?',
+            ('trigger', f'{index}_update*')).fetchone()
+        store.db.execute(f'DROP TRIGGER {name}')
+        store.db.execute(definition.replace(name, index + previous_trigger_name, 1))
+    store.close()
+
+    store = Store(path)
+    for table, key, columns in indexes:
+        index = table + '_fts'
+        old = ','.join('old.' + field for field in columns.split(','))
+        new = ','.join('new.' + field for field in columns.split(','))
+        store.db.execute(f"""CREATE TRIGGER IF NOT EXISTS {index}_update AFTER UPDATE ON {table}
+            BEGIN INSERT INTO {index}({index},rowid,{columns}) VALUES('delete',old.{key},{old});
+            INSERT INTO {index}(rowid,{columns}) VALUES(new.{key},{new}); END""")
+        triggers = store.db.execute(
+            'SELECT name FROM sqlite_master WHERE type=? AND name GLOB ?',
+            ('trigger', f'{index}_update*'))
+        assert [trigger['name'] for trigger in triggers] == [f'{index}_update']
+
+    store.reconcile('1', 'content', [dict(row, title='Lab notes')])
+    assert not store.db.execute('SELECT rowid FROM items_fts WHERE items_fts MATCH ?', ('Laboratory',)).fetchall()
+    assert [item['title'] for item in store.items(query='Lab notes')['items']] == ['Lab notes']
+    store.close()
+
+
 def test_latest_version_query_is_bounded(tmp_path):
     store = Store(tmp_path / 'db')
     row = content()
