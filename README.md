@@ -1,65 +1,71 @@
 # CourseLink MCP
 
-<p align="center"><img src="assets/alfred-courselink.png" alt="Alfred smashes the CourseLink logo with a mallet and says “downloaded.”" width="560"></p>
-
-**Find out what’s due, what changed, and where the instructions are.** CourseLink MCP connects your school's D2L Brightspace account to an MCP-compatible assistant. It monitors the courses you choose, downloads files in the background, and keeps older versions when files change.
-
-[Quick start](#quick-start) · [Setup and tool reference](docs/setup.md) · [Remote hosting and Mac sync](#run-it-on-a-server)
-
-## What you can ask
-
-| Ask your assistant | What you get |
-| --- | --- |
-| “What’s due this week?” | Upcoming assignments, quizzes, and other deadlines across your monitored courses |
-| “Anything new since my last check?” | New announcements, updated materials, and file changes, with the last check time |
-| “Find the Lab 4 instructions and starter ZIP.” | Links, searchable document text, and original files |
-| “Did I submit homework.zip? Was it late?” | Matching attempts, filenames, timestamps, and lateness |
-| “Is Quiz 6 still open? What did I score?” | Quiz availability, completed attempts, and released grades |
-
-Brightspace access is read-only. Routine updates come from a local cache, so the assistant can tell you when it last checked and flag incomplete results. Cached materials remain available if your login expires.
+Ask your AI assistant what's due, what changed, or where to find an assignment in D2L Brightspace. CourseLink MCP monitors only the courses you choose, and it never submits work or changes anything in Brightspace.
 
 ## Quick start
 
-On macOS or Linux, run this in a terminal:
+On macOS or Linux, run:
 
 ```sh
 curl -LsSf https://raw.githubusercontent.com/hamza-paracha/courselink-mcp/main/install.sh | sh
 ```
 
-Choose your school, sign in and complete MFA in Chromium, then select the courses and clients you want to use. Downloads default to the private state directory. The monitor and client connection stay on your computer.
-
-Already have [uv](https://docs.astral.sh/uv/)? You can also try the setup without cloning:
+Already have [uv](https://docs.astral.sh/uv/)? Try it without cloning:
 
 ```sh
 uvx --from git+https://github.com/hamza-paracha/courselink-mcp courselink setup
 ```
 
-Use the installer for a durable MCP connection: entries made by `uvx` reference its cache, which can be cleared. For agent-assisted setup, see [AGENTS.md](AGENTS.md).
+Use the installer for a lasting connection: clearing uv's cache can break client entries created by `uvx`.
 
-## Schools
+## Pick your school and connect your assistant
 
-Use any school that runs D2L Brightspace and allows access to its Brightspace APIs. Enter your school's Brightspace URL directly, or search by institution name. Presets include Guelph, McMaster, Queen's, Carleton, and Waterloo. Non-preset name searches send the name to D2L's public directory; direct URLs do not. If the directory does not list your school, use its Brightspace URL.
+1. Enter your school's name or its Brightspace URL. Any school that grants access to the Brightspace APIs can work. If a name search doesn't find your school, use the URL directly. Non-preset name searches go to D2L's public directory; direct URLs don't.
+2. Sign in and complete MFA in the dedicated Chromium window, then select the courses to monitor.
+3. Choose your MCP client in setup and reload it. You can also register clients later:
 
-`courselink school` shows the current school. Existing Guelph setups keep working. For another school, use a separate private state directory if you already have a course catalog or selections.
+```sh
+courselink connect --client claude-desktop --client cursor
+```
 
-## Supported clients
+Supported clients: Claude Desktop (`claude-desktop`), Claude Code (`claude-code`), Codex (`codex`), Codex-based ChatGPT desktop (`chatgpt`, not ChatGPT web), Gemini CLI (`gemini`), and Cursor (`cursor`). For other local MCP clients, use `courselink mcp-config`. See the [setup guide](docs/setup.md) for details.
 
-Setup can register the local MCP server with Claude Desktop, Claude Code, Codex, the Codex-based ChatGPT desktop app, Gemini CLI, and Cursor. For example, run `courselink connect --client claude-desktop --client cursor` and reload the clients. The ChatGPT web app is not a local stdio client. Other local MCP clients can use `courselink mcp-config`.
+## What you can ask
 
-## Develop from a clone
+- “What's due this week, and which announcements are new?”
+- “Find the Lab 4 instructions and starter ZIP. Did either change?”
+- “Did I submit Homework 2 on time? Is there any feedback?”
+- “Is Quiz 6 still open? What scores and course grades have been released?”
+
+The monitor caches deadlines, announcements, and course materials, keeps earlier versions of downloaded files, and indexes text from supported documents. It also reads submission history and lateness, quiz attempts and availability, and released grades where Brightspace makes them available. Cached material stays readable after a session expires, but new updates require sign-in.
+
+### MCP tools
+
+| Use | Tools |
+| --- | --- |
+| Courses and updates | `list_courses`, `deadline_digest`, `list_changes` |
+| Materials and file versions | `list_items`, `get_item`, `search_documents`, `read_document`, `list_file_versions`, `download_file`, `read_file` |
+| Submissions, quizzes, and grades | `list_submissions`, `list_quizzes`, `get_grades` |
+| Monitor and sign-in | `courselink_status`, `check_now`, `open_login` |
+| Optional [completed-work mailbox](docs/setup.md#completed-work-mailbox) | `automation_context`, `save_completed_work`, `list_completed_work`, `read_completed_work` |
+
+## Privacy and hosting
+
+By default, the monitor listens only on localhost. Its browser profile, session files, catalog, and default downloads stay on your machine. Your connected assistant can receive course data through MCP, so only connect clients you trust. Never share the session files or server token.
+
+- **macOS:** `~/Library/Application Support/CourseLink MCP`
+- **Linux:** `$XDG_DATA_HOME/courselink-mcp` if set to an absolute path, otherwise `~/.local/share/courselink-mcp`. Existing Linux installs still use the macOS-style legacy directory if it exists.
+- **Override:** Set `COURSELINK_STATE_DIR` consistently for the monitor, CLI, and client.
+
+To keep monitoring while your laptop is off, see [Linux server and remote access setup](docs/setup.md#optional-linux-service) and [watchdog and backups](docs/reliability.md).
+
+## Development
+
+From a clone, run:
 
 ```sh
 uv sync --locked
-uv run courselink setup
 uv run pytest -q
 ```
 
-## Run it on a server
-
-Host the monitor on Linux to keep it running while your laptop is off. Use an authenticated connection for remote MCP access. The Mac bridge can bring files and course catalogs into your local course folders. It verifies downloads and preserves local edits. [Server and Mac setup](docs/setup.md#optional-linux-service)
-
-The private mailbox can hold requested ZIP deliverables from a connected coding assistant. Run `courselink sync-results` from a configured Mac bridge to retrieve them. [Mailbox setup](docs/setup.md#completed-work-mailbox)
-
-## Reference
-
-[Quiz tracking](docs/quizzes.md) · [Submission history](docs/submissions.md) · [Watchdog and backups](docs/reliability.md) · [MIT license](LICENSE)
+Tests use synthetic data; no school account is needed. [MIT License](LICENSE).
