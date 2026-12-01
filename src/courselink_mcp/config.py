@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import stat
+import sys
 import tempfile
 from urllib.parse import urlsplit
 
@@ -34,8 +35,17 @@ def normalize_origin(value: str) -> str:
 
 
 def state_dir() -> Path:
-    return Path(os.environ.get('COURSELINK_STATE_DIR',
-        '~/Library/Application Support/CourseLink MCP')).expanduser()
+    override = os.environ.get('COURSELINK_STATE_DIR')
+    if override is not None:
+        return Path(override).expanduser()
+    home = Path.home()
+    legacy = home / 'Library/Application Support/CourseLink MCP'
+    if sys.platform == 'darwin' or legacy.is_dir():
+        return legacy
+    data_home = Path(os.environ.get('XDG_DATA_HOME', ''))
+    if not data_home.is_absolute():
+        data_home = home / '.local/share'
+    return data_home / 'courselink-mcp'
 
 
 def protect_private_file(path):

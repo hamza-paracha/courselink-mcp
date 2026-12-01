@@ -4,7 +4,7 @@ The Python MCP SDK (FastMCP) handles the MCP protocol. A service manager keeps t
 
 ## Unattended Linux setup
 
-Install the service from [setup.md](setup.md) first. The optional units in `deploy/systemd/` add a watchdog and daily catalog backups. Adapt **every** `WorkingDirectory`, `ExecStart`, and `COURSELINK_STATE_DIR` to the existing clone and private state location before installing them. Never replace the private config or browser profile.
+Install the service from [setup.md](setup.md) first. The optional units in `deploy/systemd/` add a watchdog and daily catalog backups. Adapt **every** `WorkingDirectory` and `ExecStart` to the existing clone before installing them. The units use the CLI's default state discovery. If your monitor has an explicit `COURSELINK_STATE_DIR`, set the same value in the watchdog and backup units. Never replace the private config or browser profile.
 
 Copy the four `courselink-watchdog.*` and `courselink-backup.*` files into `~/.config/systemd/user/`, then run:
 
