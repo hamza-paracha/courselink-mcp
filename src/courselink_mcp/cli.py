@@ -1,5 +1,4 @@
 import argparse
-import asyncio
 import json
 import logging
 import os
@@ -8,11 +7,8 @@ import subprocess
 import sys
 import tempfile
 
-import httpx
-
 from . import clients
 from .config import Config, state_dir
-from .setup import connect_clients, guided_setup, profile_lock, set_school
 
 
 def main():
@@ -54,19 +50,25 @@ def main():
     setup.add_argument('--skip-login', action='store_true', help='Skip sign-in and course selection')
     args = parser.parse_args()
     if args.command == 'connect' and args.dry_run:
+        from .setup import connect_clients
         connect_clients(state_dir(), args.client, dry_run=True)
         return
     config = Config.load()
+    if args.command == 'school' and args.school is None:
+        print(f'{config.school_label} ({config.base_url})')
+        return
     if args.command in ('school', 'connect', 'setup'):
+        import httpx
+        from . import setup
+
         try:
             if args.command == 'school':
-                if args.school is not None:
-                    set_school(config, args.school)
+                setup.set_school(config, args.school)
                 print(f'{config.school_label} ({config.base_url})')
             elif args.command == 'connect':
-                connect_clients(config.state, args.client)
+                setup.connect_clients(config.state, args.client)
             else:
-                guided_setup(config, args.school, args.client, args.skip_login)
+                setup.guided_setup(config, args.school, args.client, args.skip_login)
         except (ValueError, RuntimeError, OSError, EOFError, subprocess.SubprocessError, httpx.HTTPError) as exc:
             parser.exit(1, f'{args.command}: {exc}\n')
         except KeyboardInterrupt:
@@ -85,6 +87,7 @@ def main():
         print(json.dumps({'mcpServers': {'courselink': entry}}, indent=2))
         return
     if args.command == 'start' or (args.command == 'stdio' and args.start_service):
+        import httpx
         from .runtime import ensure_service
         try:
             ensure_service(config)
@@ -94,10 +97,12 @@ def main():
             print('Monitor is running. Use courselink status to check login and scan progress.')
             return
     if args.command == 'computer-stdio':
+        import asyncio
         from .computer import computer_stdio
         asyncio.run(computer_stdio(config))
         return
     if args.command in ('sync', 'sync-results'):
+        import asyncio
         from .computer import sync_command, result_sync_command
         try:
             report = asyncio.run(result_sync_command(config) if args.command == 'sync-results'
@@ -118,9 +123,12 @@ def main():
         stdio(config)
         return
     if args.command in ('serve', 'login'):
+        from .setup import profile_lock
+
         try:
             with profile_lock(config):
                 if args.command == 'login':
+                    import asyncio
                     from .login import login
                     asyncio.run(login())
                 else:
@@ -133,6 +141,8 @@ def main():
         except ValueError as exc:
             sys.exit(str(exc))
         return
+    import httpx
+
     base = os.environ.get('COURSELINK_SERVER_URL', f'http://127.0.0.1:{config.port}').rstrip('/')
     token = os.environ.get('COURSELINK_SERVER_TOKEN') or config.token()
     with httpx.Client(headers={'Authorization': 'Bearer ' + token}, timeout=180, trust_env=False) as client:

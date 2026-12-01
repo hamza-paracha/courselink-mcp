@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from courselink_mcp.store import Store, safe_name
 
 
@@ -77,6 +79,29 @@ def test_listing_preserves_item_details_without_per_item_queries(tmp_path):
     result = store.items(course_id='1', kind='content', category='lab', limit=100, offset=20)
     assert result == {'total': 150, 'items': expected, 'offset': 20}
     assert len([query for query in queries if query.startswith('SELECT')]) == 2
+    store.close()
+
+
+def test_reconcile_unchanged_items_refreshes_seen_without_reindexing(tmp_path, monkeypatch):
+    import courselink_mcp.store as storage
+
+    store = Store(tmp_path / 'db')
+    row = content()
+    store.reconcile('1', 'content', [row])
+    before = store.get(row['id'])
+    monkeypatch.setattr(storage, 'now', lambda: '2040-10-03T00:00:00+00:00')
+    def unexpected_hash(*args):
+        pytest.fail('An unchanged item should reuse its fingerprint')
+    monkeypatch.setattr(storage.hashlib, 'sha256', unexpected_hash)
+    queries = []
+    store.db.set_trace_callback(queries.append)
+    store.reconcile('1', 'content', [row])
+    assert not any('items_fts' in query for query in queries)
+    assert store.get(row['id']) == dict(before, last_seen=storage.now())
+    store.reconcile('1', 'content', [])
+    store.reconcile('1', 'content', [row])
+    assert store.get(row['id'])['available']
+    assert store.changes()['changes'][-1]['event'] == 'available_again'
     store.close()
 
 

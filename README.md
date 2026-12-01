@@ -16,7 +16,7 @@
 | “Did I submit homework.zip? Was it late?” | Matching attempts, filenames, timestamps, and lateness |
 | “Is Quiz 6 still open? What did I score?” | Quiz availability, completed attempts, and released grades |
 
-CourseLink access is read-only. Routine updates come from a local cache, so the assistant can tell you when it last checked and flag incomplete results. Cached materials remain available if your login expires.
+Brightspace access is read-only. Routine updates come from a local cache, so the assistant can tell you when it last checked and flag incomplete results. Cached materials remain available if your login expires.
 
 ## Quick start
 

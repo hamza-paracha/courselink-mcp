@@ -8,7 +8,6 @@ from contextvars import ContextVar
 from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin, urlsplit
 
-
 from .store import now
 
 
@@ -85,7 +84,7 @@ class BrowserSession:
         try:
             while self.rate_limited_until > time.monotonic():
                 if self.rate_limited_until > deadline:
-                    raise RateLimited('CourseLink requested a longer cooldown. Work deferred until a later scan.')
+                    raise RateLimited('Brightspace requested a longer cooldown. Work deferred until a later scan.')
                 await asyncio.sleep(self.rate_limited_until - time.monotonic())
         finally:
             self.count('cooldown_seconds', time.monotonic() - started)
@@ -131,7 +130,7 @@ class BrowserSession:
         parsed = urlsplit(url)
         origin = urlsplit(self.config.base_url)
         if (parsed.scheme, parsed.netloc) != (origin.scheme, origin.netloc) or parsed.username or parsed.password:
-            raise ValueError('Only CourseLink URLs can be fetched.')
+            raise ValueError('Only URLs on the configured Brightspace origin can be fetched.')
         return url
 
     async def cookies(self):
@@ -175,23 +174,23 @@ class BrowserSession:
                     if status == 429:
                         self.rate_limit(response.headers.get('retry-after', '5'))
                         if attempt == 2:
-                            raise RateLimited('CourseLink requested slower polling. Will retry later.')
+                            raise RateLimited('Brightspace requested slower polling. Will retry later.')
                     elif status in (301, 302, 303, 307, 308, 401):
-                        raise LoginRequired('CourseLink requires sign-in in the dedicated browser.')
+                        raise LoginRequired('Brightspace requires sign-in in the dedicated browser.')
                     elif status in (403, 404):
-                        raise EndpointUnavailable(f'CourseLink endpoint returned {status}: {urlsplit(url).path}', status_code=status)
+                        raise EndpointUnavailable(f'Brightspace endpoint returned {status}: {urlsplit(url).path}', status_code=status)
                     elif status >= 400:
-                        raise RuntimeError(f'CourseLink returned HTTP {status}.')
+                        raise RuntimeError(f'Brightspace returned HTTP {status}.')
                     elif response_type == 'html' and 'text/html' in response.headers.get('content-type', '').lower():
                         data = await response.text()
                         if re.search(r'<input\b[^>]*\btype\s*=\s*[\"\']?password\b|'
                                      r'<form\b[^>]*\baction\s*=\s*[\"\']?[^>\s]*'
                                      r'/d2l/(?:login|lms/authenticate)', data, re.I):
-                            raise LoginRequired('CourseLink requires sign-in in the dedicated browser.')
+                            raise LoginRequired('Brightspace requires sign-in in the dedicated browser.')
                         self.count('successes')
                         return data
                     elif 'json' not in response.headers.get('content-type', '').lower():
-                        raise LoginRequired('CourseLink returned a sign-in page instead of data.')
+                        raise LoginRequired('Brightspace returned a sign-in page instead of data.')
                     else:
                         data = await response.json()
                         self.count('successes')
@@ -208,14 +207,14 @@ class BrowserSession:
                         await response.dispose()
             finally:
                 self.api_slots.release()
-        raise RateLimited('CourseLink rate limit reached.')
+        raise RateLimited('Brightspace rate limit reached.')
 
     async def discover_versions(self):
         data = await self.get('/d2l/api/versions/')
         self.versions = {row['ProductCode']: row['LatestVersion'] for row in data
                          if row['ProductCode'] in ('lp', 'le')}
         if not all(k in self.versions for k in ('lp', 'le')):
-            raise RuntimeError('CourseLink API versions could not be discovered.')
+            raise RuntimeError('Brightspace API versions could not be discovered.')
 
     def api(self, product, suffix):
         return f'/d2l/api/{product}/{self.versions[product]}/{suffix.lstrip("/")}'
@@ -229,24 +228,24 @@ class BrowserSession:
                 return rows + data
             entries = data.get('Items', data.get('Objects'))
             if entries is None:
-                raise ValueError('Unrecognized paginated CourseLink response.')
+                raise ValueError('Unrecognized paginated Brightspace response.')
             rows.extend(entries)
             info = data.get('PagingInfo', {})
             next_url = data.get('Next')
             if info.get('HasMoreItems'):
                 bookmark = str(info.get('Bookmark', ''))
                 if not bookmark or bookmark in seen:
-                    raise ValueError('CourseLink pagination repeated a bookmark.')
+                    raise ValueError('Brightspace pagination repeated a bookmark.')
                 seen.add(bookmark)
                 params['bookmark'] = bookmark
             elif next_url:
                 if next_url in seen:
-                    raise ValueError('CourseLink pagination repeated a URL.')
+                    raise ValueError('Brightspace pagination repeated a URL.')
                 seen.add(next_url)
                 path, params = self.url(next_url), {}
             else:
                 return rows
-        raise ValueError('CourseLink pagination exceeded its safety limit.')
+        raise ValueError('Brightspace pagination exceeded its safety limit.')
 
     async def open_login(self):
         if self.config.headless:

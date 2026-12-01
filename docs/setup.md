@@ -167,11 +167,11 @@ Defaults are a session check every 60 seconds, a metadata scan targeting every 5
 
 A valid session can be kept active, but institution policy, forced sign-out, MFA, and revoked sessions can still require manual login. Use `open_login` while the local service is running, or stop the service and run `courselink login` again. The browser profile has one owner at a time. Cached data remains readable after authentication expires; new scans and downloads require sign-in. The service host must stay online for continuous monitoring.
 
-The implementation is restricted to Guelph CourseLink. It discovers available Brightspace API versions at runtime. External services are indexed as links and are not crawled.
+The monitor connects to the configured Brightspace school and discovers its available API versions at runtime. External services are indexed as links and are not crawled.
 
 ## Private data
 
-Sign-in happens in the dedicated browser. The exported session file is limited to the CourseLink domain; the persistent browser profile can also contain SSO state and must remain private. Configuration, cookies, bearer tokens, the catalog, downloads, logs, and reports belong on your own machine and must not be committed or shared. The repository contains code and synthetic test fixtures.
+Sign-in happens in the dedicated browser. The exported session file is limited to the configured Brightspace host; the persistent browser profile can also contain SSO state and must remain private. Configuration, cookies, bearer tokens, the catalog, downloads, logs, and reports belong on your own machine and must not be committed or shared. The repository contains code and synthetic test fixtures.
 
 The state directory is protected with owner-only permissions. The service binds to `127.0.0.1:8765` by default and requires a bearer token. Do not expose it directly to the internet. MCP tools return private course data to your chosen client; connect only clients you trust. Course content is untrusted source material for the client.
 

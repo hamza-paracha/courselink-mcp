@@ -13,8 +13,6 @@ from starlette.applications import Starlette
 from starlette.responses import FileResponse, JSONResponse
 from starlette.routing import Mount, Route
 
-from .browser import LoginRequired
-
 
 MCP_INSTRUCTIONS = (
     'Read-only CourseLink monitor with a private completed-work mailbox. '
@@ -376,6 +374,7 @@ class BearerAuth:
 
 
 def create_app(config, service=None):
+    from .browser import LoginRequired
     from .service import Service
     service = service or Service(config)
     api = API(service)
