@@ -2,10 +2,21 @@
 name = "courselink-mcp"
 version = "0.3.0"
 authors = [{ name = "CourseLink MCP contributors" }]
-description = "CourseLink monitor, versioned downloads, and MCP server"
+description = "D2L Brightspace course monitor, versioned downloads, and MCP server"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Education",
+]
 dependencies = [
     "mcp>=1.20,<2",
     "playwright>=1.55,<2",
@@ -16,6 +27,11 @@ dependencies = [
 
 [project.scripts]
 courselink = "courselink_mcp.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/hamza-paracha/courselink-mcp"
+Documentation = "https://github.com/hamza-paracha/courselink-mcp/blob/main/docs/setup.md"
+Issues = "https://github.com/hamza-paracha/courselink-mcp/issues"
 
 [build-system]
 requires = ["hatchling"]

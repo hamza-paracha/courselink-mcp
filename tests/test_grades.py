@@ -255,7 +255,7 @@ def test_cli_reads_running_service_without_starting_or_logging_in(tmp_path, monk
         calls.append(request)
         return httpx.Response(200, json={'courses': [], 'coverage': {'complete': True}})
     real_client = httpx.Client
-    monkeypatch.setattr(cli.httpx, 'Client', lambda **kwargs: real_client(transport=httpx.MockTransport(handle), **kwargs))
+    monkeypatch.setattr(httpx, 'Client', lambda **kwargs: real_client(transport=httpx.MockTransport(handle), **kwargs))
     monkeypatch.setattr('sys.argv', ['courselink', 'grades', '--course', '123', '--refresh'] + (['--json'] if as_json else []))
     cli.main()
     assert len(calls) == 1 and calls[0].method == 'GET'

@@ -77,7 +77,7 @@ def test_setup_parses_school_multiple_clients_and_skip_login(private_state, monk
         assert config.state == private_state
         assert school == 'Example' and clients == ['codex', 'gemini'] and skip_login
 
-    monkeypatch.setattr(cli, 'guided_setup', invoke)
+    monkeypatch.setattr(setup, 'guided_setup', invoke)
     run(monkeypatch, 'setup', '--school', 'Example', '--client', 'codex', '--client', 'gemini', '--skip-login')
 
 

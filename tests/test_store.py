@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from courselink_mcp.store import Store, safe_name
 
 
@@ -77,6 +79,68 @@ def test_listing_preserves_item_details_without_per_item_queries(tmp_path):
     result = store.items(course_id='1', kind='content', category='lab', limit=100, offset=20)
     assert result == {'total': 150, 'items': expected, 'offset': 20}
     assert len([query for query in queries if query.startswith('SELECT')]) == 2
+    store.close()
+
+
+def test_reconcile_unchanged_items_refreshes_seen_without_reindexing(tmp_path, monkeypatch):
+    import courselink_mcp.store as storage
+
+    store = Store(tmp_path / 'db')
+    row = content()
+    store.reconcile('1', 'content', [row])
+    before = store.get(row['id'])
+    monkeypatch.setattr(storage, 'now', lambda: '2040-10-03T00:00:00+00:00')
+    def unexpected_hash(*args):
+        pytest.fail('An unchanged item should reuse its fingerprint')
+    monkeypatch.setattr(storage.hashlib, 'sha256', unexpected_hash)
+    queries = []
+    store.db.set_trace_callback(queries.append)
+    store.reconcile('1', 'content', [row])
+    assert not any('items_fts' in query for query in queries)
+    assert store.get(row['id']) == dict(before, last_seen=storage.now())
+    store.reconcile('1', 'content', [])
+    store.reconcile('1', 'content', [row])
+    assert store.get(row['id'])['available']
+    assert store.changes()['changes'][-1]['event'] == 'available_again'
+    store.close()
+
+
+@pytest.mark.parametrize('previous_trigger_name', ['_update', '_update_content'])
+def test_fts_update_triggers_survive_monitor_downgrade(tmp_path, previous_trigger_name):
+    path = tmp_path / 'db'
+    store = Store(path)
+    if not store.fts:
+        store.close()
+        pytest.skip('SQLite lacks FTS5 with trigram support')
+
+    row = content(title='Laboratory instructions')
+    store.reconcile('1', 'content', [row])
+    indexes = [('documents', 'version_id', 'text'), ('items', 'rowid', 'title,data')]
+    for table, _, _ in indexes:
+        index = table + '_fts'
+        name, definition = store.db.execute(
+            'SELECT name, sql FROM sqlite_master WHERE type=? AND name GLOB ?',
+            ('trigger', f'{index}_update*')).fetchone()
+        store.db.execute(f'DROP TRIGGER {name}')
+        store.db.execute(definition.replace(name, index + previous_trigger_name, 1))
+    store.close()
+
+    store = Store(path)
+    for table, key, columns in indexes:
+        index = table + '_fts'
+        old = ','.join('old.' + field for field in columns.split(','))
+        new = ','.join('new.' + field for field in columns.split(','))
+        store.db.execute(f"""CREATE TRIGGER IF NOT EXISTS {index}_update AFTER UPDATE ON {table}
+            BEGIN INSERT INTO {index}({index},rowid,{columns}) VALUES('delete',old.{key},{old});
+            INSERT INTO {index}(rowid,{columns}) VALUES(new.{key},{new}); END""")
+        triggers = store.db.execute(
+            'SELECT name FROM sqlite_master WHERE type=? AND name GLOB ?',
+            ('trigger', f'{index}_update*'))
+        assert [trigger['name'] for trigger in triggers] == [f'{index}_update']
+
+    store.reconcile('1', 'content', [dict(row, title='Lab notes')])
+    assert not store.db.execute('SELECT rowid FROM items_fts WHERE items_fts MATCH ?', ('Laboratory',)).fetchall()
+    assert [item['title'] for item in store.items(query='Lab notes')['items']] == ['Lab notes']
     store.close()
 
 
