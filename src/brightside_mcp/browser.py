@@ -55,7 +55,7 @@ class BrowserSession:
         self.rate_limited_until = 0
         self.metrics = dict.fromkeys(('requests', 'rate_limits', 'request_seconds',
             'queue_seconds', 'cooldown_seconds', 'successes', 'errors', 'cancellations'), 0)
-        self.metric_scope = ContextVar('courselink_api_metrics', default=None)
+        self.metric_scope = ContextVar('brightside_api_metrics', default=None)
         self.closed = True
 
     def count(self, key, value=1):

@@ -3,8 +3,8 @@ import zipfile
 
 import pytest
 
-from courselink_mcp.extract import extract_bytes
-from courselink_mcp.store import Store
+from brightside_mcp.extract import extract_bytes
+from brightside_mcp.store import Store
 
 
 def archive(files):
@@ -85,9 +85,9 @@ def test_search_coverage_matches_course_filter_and_empty_results(tmp_path):
 
 async def test_cached_document_does_not_wait_for_parser_lock(tmp_path):
     import asyncio
-    from courselink_mcp.config import Config
-    from courselink_mcp.service import Service
-    from courselink_mcp.extract import EXTRACTOR_VERSION
+    from brightside_mcp.config import Config
+    from brightside_mcp.service import Service
+    from brightside_mcp.extract import EXTRACTOR_VERSION
     service = Service(Config(state=tmp_path, school=tmp_path))
     cached = {'status': 'ok', 'text': 'Saved instructions', 'extractor_version': EXTRACTOR_VERSION}
     service.store.save_document(1, cached)
@@ -101,9 +101,9 @@ async def test_cached_document_does_not_wait_for_parser_lock(tmp_path):
 
 async def test_waiting_extraction_rechecks_cache_before_starting_worker(tmp_path, monkeypatch):
     import asyncio
-    from courselink_mcp.config import Config
-    from courselink_mcp.service import Service
-    from courselink_mcp.extract import EXTRACTOR_VERSION
+    from brightside_mcp.config import Config
+    from brightside_mcp.service import Service
+    from brightside_mcp.extract import EXTRACTOR_VERSION
     service = Service(Config(state=tmp_path, school=tmp_path))
     cached = {'status': 'ok', 'text': 'Saved instructions', 'extractor_version': EXTRACTOR_VERSION}
     async def forbidden(*args, **kwargs):

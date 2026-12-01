@@ -4,10 +4,10 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from courselink_mcp.browser import RateLimited
-from courselink_mcp.config import Config
-from courselink_mcp.service import Service
-from courselink_mcp.server import API
+from brightside_mcp.browser import RateLimited
+from brightside_mcp.config import Config
+from brightside_mcp.service import Service
+from brightside_mcp.server import API
 
 
 @pytest.fixture

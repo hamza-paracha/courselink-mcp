@@ -1,4 +1,4 @@
-"""Synthetic quiz fixtures only; no live CourseLink calls or personal data."""
+"""Synthetic quiz fixtures only; no live Brightside calls or personal data."""
 import asyncio
 import json
 from pathlib import Path
@@ -8,11 +8,11 @@ import httpx
 import pytest
 from mcp.server.fastmcp import FastMCP
 
-from courselink_mcp.browser import EndpointUnavailable, LoginRequired
-from courselink_mcp.config import Config
-from courselink_mcp.quizzes import parse_summary
-from courselink_mcp.server import API, create_app, register_tools
-from courselink_mcp.service import Service
+from brightside_mcp.browser import EndpointUnavailable, LoginRequired
+from brightside_mcp.config import Config
+from brightside_mcp.quizzes import parse_summary
+from brightside_mcp.server import API, create_app, register_tools
+from brightside_mcp.service import Service
 
 
 def fixture(name='open'):

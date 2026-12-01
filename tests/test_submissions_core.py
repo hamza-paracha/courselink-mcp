@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock
 
-from courselink_mcp.config import Config
-from courselink_mcp.submissions import Submissions, lateness
+from brightside_mcp.config import Config
+from brightside_mcp.submissions import Submissions, lateness
 
 
 class SubmissionsCoreTests(unittest.IsolatedAsyncioTestCase):

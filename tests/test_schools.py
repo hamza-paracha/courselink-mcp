@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from courselink_mcp import schools
+from brightside_mcp import schools
 
 
 def test_verify_direct_url_and_https_redirect():

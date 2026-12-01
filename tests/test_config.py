@@ -3,13 +3,14 @@ import stat
 
 import pytest
 
-from courselink_mcp import config as config_module
-from courselink_mcp.config import Config, state_dir
+from brightside_mcp import config as config_module
+from brightside_mcp.config import Config, download_dir, env_setting, state_dir
 
 
 @pytest.fixture
 def state_home(tmp_path, monkeypatch):
     monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.delenv('BRIGHTSIDE_STATE_DIR', raising=False)
     monkeypatch.delenv('COURSELINK_STATE_DIR', raising=False)
     monkeypatch.delenv('XDG_DATA_HOME', raising=False)
     monkeypatch.setattr(config_module.sys, 'platform', 'linux')
@@ -20,6 +21,12 @@ def test_state_override_takes_precedence(state_home, monkeypatch):
     legacy = state_home / 'Library/Application Support/CourseLink MCP'
     legacy.mkdir(parents=True)
     monkeypatch.setenv('XDG_DATA_HOME', str(state_home / 'xdg'))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', '~/private-state')
+    monkeypatch.setenv('COURSELINK_STATE_DIR', '~/other-state')
+    assert state_dir() == state_home / 'private-state'
+
+
+def test_legacy_state_override_still_works(state_home, monkeypatch):
     monkeypatch.setenv('COURSELINK_STATE_DIR', '~/private-state')
     assert state_dir() == state_home / 'private-state'
 
@@ -27,11 +34,19 @@ def test_state_override_takes_precedence(state_home, monkeypatch):
 def test_macos_state_path_ignores_xdg_data_home(state_home, monkeypatch):
     monkeypatch.setattr(config_module.sys, 'platform', 'darwin')
     monkeypatch.setenv('XDG_DATA_HOME', str(state_home / 'xdg'))
-    assert state_dir() == state_home / 'Library/Application Support/CourseLink MCP'
+    assert state_dir() == state_home / 'Library/Application Support/Brightside'
 
 
-def test_linux_reuses_existing_legacy_state_without_moving_it(state_home, monkeypatch):
-    legacy = state_home / 'Library/Application Support/CourseLink MCP'
+@pytest.mark.parametrize('platform, relative_path', [
+    ('linux', 'Library/Application Support/CourseLink MCP'),
+    ('darwin', 'Library/Application Support/CourseLink MCP'),
+    ('darwin', '.local/share/courselink-mcp'),
+    ('linux', '.local/share/courselink-mcp'),
+    ('linux', 'xdg/courselink-mcp'),
+])
+def test_reuses_existing_legacy_state_without_moving_it(state_home, monkeypatch, platform, relative_path):
+    monkeypatch.setattr(config_module.sys, 'platform', platform)
+    legacy = state_home / relative_path
     legacy.mkdir(parents=True)
     (legacy / 'config.json').write_text(json.dumps({'school': str(legacy / 'downloads'),
                                                     'courses': {'123456': 'example-course'}}))
@@ -39,7 +54,7 @@ def test_linux_reuses_existing_legacy_state_without_moving_it(state_home, monkey
     monkeypatch.setenv('XDG_DATA_HOME', str(xdg))
     assert state_dir() == legacy
     assert Config.load().courses == {'123456': 'example-course'}
-    assert not xdg.exists()
+    assert not (xdg / 'brightside').exists()
 
 
 @pytest.mark.parametrize('xdg', [None, '', 'relative/data', '~/.my-data', 'absolute'])
@@ -47,12 +62,31 @@ def test_linux_uses_absolute_xdg_data_home_or_the_default(state_home, monkeypatc
     if xdg is not None:
         monkeypatch.setenv('XDG_DATA_HOME', str(state_home / xdg) if xdg == 'absolute' else xdg)
     expected = state_home / ('absolute' if xdg == 'absolute' else '.local/share')
-    assert state_dir() == expected / 'courselink-mcp'
+    assert state_dir() == expected / 'brightside'
+
+
+@pytest.mark.parametrize('name', ['BIND', 'SERVER_URL', 'SERVER_TOKEN', 'REMOTE_HOST',
+                                 'REMOTE_STATE_DIR', 'REMOTE_EXECUTABLE'])
+def test_environment_prefers_brightside_and_falls_back_to_courselink(monkeypatch, name):
+    monkeypatch.delenv('BRIGHTSIDE_' + name, raising=False)
+    monkeypatch.delenv('COURSELINK_' + name, raising=False)
+    assert env_setting(name, 'default') == 'default'
+    monkeypatch.setenv('COURSELINK_' + name, 'legacy')
+    assert env_setting(name) == 'legacy'
+    monkeypatch.setenv('BRIGHTSIDE_' + name, 'preferred')
+    assert env_setting(name) == 'preferred'
+
+
+def test_download_directory_prefers_existing_legacy_folder(tmp_path):
+    assert download_dir(tmp_path) == tmp_path / 'Brightside Downloads'
+    legacy = tmp_path / 'CourseLink Downloads'
+    legacy.mkdir()
+    assert download_dir(tmp_path) == legacy
 
 
 def test_new_installation_has_no_courses_and_keeps_downloads_in_private_state(tmp_path, monkeypatch):
     state = tmp_path / 'private-state'
-    monkeypatch.setenv('COURSELINK_STATE_DIR', str(state))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', str(state))
     config = Config.load()
     assert config.courses == {}
     assert config.school == state / 'downloads'
@@ -65,7 +99,7 @@ def test_new_installation_has_no_courses_and_keeps_downloads_in_private_state(tm
 
 
 def test_existing_user_configuration_survives_upgrade(tmp_path, monkeypatch):
-    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', str(tmp_path))
     path = tmp_path / 'config.json'
     path.write_text(json.dumps({'school': str(tmp_path / 'custom-downloads'),
                                 'courses': {'123456': 'example-course'}}))
@@ -78,7 +112,7 @@ def test_existing_user_configuration_survives_upgrade(tmp_path, monkeypatch):
 
 
 def test_school_configuration_normalizes_and_preserves_settings(tmp_path, monkeypatch):
-    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', str(tmp_path))
     config = Config.load()
     config.update_courses({'123456': 'example-course'})
     config.update_school('https://LMS.example.edu:443/d2l/home?query=yes#fragment', ' Example University ')
@@ -99,7 +133,7 @@ def test_school_configuration_normalizes_and_preserves_settings(tmp_path, monkey
 
 def test_course_configuration_is_atomic_and_preserves_settings(tmp_path, monkeypatch):
     import pytest
-    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', str(tmp_path))
     config = Config.load()
     config.update_courses({'123456': 'example-course'})
     original = (tmp_path / 'config.json').read_bytes()
@@ -114,7 +148,7 @@ def test_course_configuration_is_atomic_and_preserves_settings(tmp_path, monkeyp
 
 
 def test_course_updates_merge_onto_current_config_instead_of_stale_snapshot(tmp_path, monkeypatch):
-    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', str(tmp_path))
     stale = Config.load()
     Config.load().update_courses({'123': 'concurrent-selection'})
     with pytest.raises(ValueError, match='unique folder'):
@@ -126,7 +160,7 @@ def test_course_updates_merge_onto_current_config_instead_of_stale_snapshot(tmp_
 
 
 def test_existing_private_file_modes_are_repaired_without_replacing_contents(tmp_path, monkeypatch):
-    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', str(tmp_path))
     config = Config.load()
     token = config.token()
     auth = tmp_path / 'browser-auth.json'
@@ -142,7 +176,7 @@ def test_existing_private_file_modes_are_repaired_without_replacing_contents(tmp
 
 def test_private_file_symlinks_are_rejected_before_writing(tmp_path, monkeypatch):
     import pytest
-    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', str(tmp_path))
     target = tmp_path / 'must-not-create'
     (tmp_path / 'config.json').symlink_to(target)
     with pytest.raises(ValueError, match='regular file'):
@@ -152,7 +186,7 @@ def test_private_file_symlinks_are_rejected_before_writing(tmp_path, monkeypatch
 
 def test_invalid_persisted_values_fail_at_load(tmp_path, monkeypatch):
     import pytest
-    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', str(tmp_path))
     config = Config.load()
     path = tmp_path / 'config.json'
     original = json.loads(path.read_text())

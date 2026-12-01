@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "courselink": {
+    "brightside": {
       "command": "uv",
       "args": [
-        "--directory", "/absolute/path/to/courselink-mcp",
-        "run", "--locked", "courselink", "stdio", "--start-service"
+        "--directory", "/absolute/path/to/brightside-mcp",
+        "run", "--locked", "brightside", "stdio", "--start-service"
       ]
     }
   }

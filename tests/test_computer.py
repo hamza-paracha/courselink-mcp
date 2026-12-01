@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from courselink_mcp.computer import Computer
-from courselink_mcp.config import Config
+from brightside_mcp.computer import Computer
+from brightside_mcp.config import Config
 
 
 @pytest.fixture
@@ -14,7 +14,7 @@ def setup(tmp_path):
     item = {'id': '1:content:2', 'course_id': '1', 'kind': 'content'}
     data = b'lab instructions'
     version = {'id': 7, 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data),
-               'path': '/srv/downloads/example-course/CourseLink Downloads/content/1_content_2/lab.pdf'}
+               'path': '/srv/downloads/example-course/Brightside Downloads/content/1_content_2/lab.pdf'}
 
     async def call(operation, args):
         assert operation == 'read_file'
@@ -23,12 +23,16 @@ def setup(tmp_path):
     return Computer(config, call), item, version
 
 
-async def test_verified_local_download_reuses_bytes_and_preserves_edits(setup):
+@pytest.mark.parametrize('legacy', [False, True])
+async def test_verified_local_download_reuses_bytes_and_preserves_edits(setup, legacy):
     computer, item, version = setup
+    root = computer.config.school / 'example-course' / ('CourseLink Downloads' if legacy else 'Brightside Downloads')
+    if legacy:
+        root.mkdir(parents=True)
     first = await computer.save(item, version)
     path = Path(first['path'])
     assert path.read_bytes() == b'lab instructions'
-    assert path.is_relative_to(computer.config.school / 'example-course' / 'CourseLink Downloads')
+    assert path.is_relative_to(root)
     assert not (await computer.save(item, version))['saved']
     path.write_text('my own work')
     second = await computer.save(item, version)
@@ -98,10 +102,10 @@ async def test_missing_cached_file_is_reported(setup):
 
 
 async def test_remote_bridge_requires_own_connection_settings(monkeypatch):
-    from courselink_mcp.computer import connect
-    for variable in ('COURSELINK_REMOTE_HOST', 'COURSELINK_REMOTE_STATE_DIR', 'COURSELINK_REMOTE_EXECUTABLE'):
+    from brightside_mcp.computer import connect
+    for variable in ('BRIGHTSIDE_REMOTE_HOST', 'BRIGHTSIDE_REMOTE_STATE_DIR', 'BRIGHTSIDE_REMOTE_EXECUTABLE'):
         monkeypatch.delenv(variable, raising=False)
-    with pytest.raises(ValueError, match='COURSELINK_REMOTE_HOST'):
+    with pytest.raises(ValueError, match='BRIGHTSIDE_REMOTE_HOST'):
         async with connect():
             pytest.fail('A connection without explicit server settings must not be opened.')
 
@@ -111,12 +115,12 @@ async def test_remote_bridge_quotes_paths_and_batches_across_server_versions(mon
     from contextlib import asynccontextmanager
     import shlex
     from types import SimpleNamespace
-    import courselink_mcp.computer as module
+    import brightside_mcp.computer as module
     captured = []
     calls = []
-    monkeypatch.setenv('COURSELINK_REMOTE_HOST', 'example-host')
-    monkeypatch.setenv('COURSELINK_REMOTE_STATE_DIR', '/srv/private state')
-    monkeypatch.setenv('COURSELINK_REMOTE_EXECUTABLE', '/srv/my clone/.venv/bin/courselink')
+    monkeypatch.setenv('BRIGHTSIDE_REMOTE_HOST', 'example-host')
+    monkeypatch.setenv('BRIGHTSIDE_REMOTE_STATE_DIR', '/srv/private state')
+    monkeypatch.setenv('BRIGHTSIDE_REMOTE_EXECUTABLE', '/srv/my clone/.venv/bin/brightside')
 
     @asynccontextmanager
     async def fake_stdio(parameters):
@@ -138,6 +142,7 @@ async def test_remote_bridge_quotes_paths_and_batches_across_server_versions(mon
 
         async def list_tools(self):
             return SimpleNamespace(tools=[
+                SimpleNamespace(name='courselink_status' if legacy else 'brightside_status', inputSchema={}),
                 SimpleNamespace(name='list_items', inputSchema={'properties': {} if legacy else {'compact': {}}}),
                 SimpleNamespace(name='list_file_versions',
                                 inputSchema={'properties': {} if legacy else {'course_id': {}}}),
@@ -150,16 +155,18 @@ async def test_remote_bridge_quotes_paths_and_batches_across_server_versions(mon
     monkeypatch.setattr(module, 'stdio_client', fake_stdio)
     monkeypatch.setattr(module, 'ClientSession', FakeSession)
     async with module.connect() as call:
+        await call('status', {})
         await call('items', {'course_id': '1', 'compact': False})
         await call('versions', {'course_id': '1'})
     assert calls == [
+        ('courselink_status' if legacy else 'brightside_status', {}),
         ('list_items', {'course_id': '1'} if legacy else {'course_id': '1', 'compact': False}),
         ('latest_versions' if legacy else 'list_file_versions', {'course_id': '1'}),
     ]
     assert captured[0].args[-2] == 'example-host'
     assert shlex.split(captured[0].args[-1]) == [
-        'env', 'COURSELINK_STATE_DIR=/srv/private state',
-        '/srv/my clone/.venv/bin/courselink', 'stdio']
+        'env', 'BRIGHTSIDE_STATE_DIR=/srv/private state', 'COURSELINK_STATE_DIR=/srv/private state',
+        '/srv/my clone/.venv/bin/brightside', 'stdio']
 
 
 @pytest.mark.parametrize('scan_complete', [True, False])
@@ -190,7 +197,7 @@ async def test_fresh_sync_reuses_scan_downloads_and_reports_partial_coverage(set
     async def no_wait(seconds):
         pass
 
-    monkeypatch.setattr('courselink_mcp.computer.asyncio.sleep', no_wait)
+    monkeypatch.setattr('brightside_mcp.computer.asyncio.sleep', no_wait)
     computer.call = call
     result = await computer.sync()
     assert result['complete'] is scan_complete
@@ -207,8 +214,8 @@ async def test_fresh_sync_reuses_scan_downloads_and_reports_partial_coverage(set
 
 
 def test_registered_remote_tools_have_forwarding_operations():
-    from courselink_mcp.computer import OPERATIONS
-    from courselink_mcp.server import register_tools
+    from brightside_mcp.computer import OPERATIONS
+    from brightside_mcp.server import register_tools
     class Registry:
         def tool(self, **kwargs):
             def register(function):

@@ -7,11 +7,11 @@ import httpx
 import pytest
 from mcp.server.fastmcp import FastMCP
 
-from courselink_mcp.browser import BrowserSession, EndpointUnavailable, LoginRequired, RateLimited
-from courselink_mcp.config import Config
-from courselink_mcp.grades import fetch_grades, normalize, parse_html
-from courselink_mcp.server import API, create_app, register_tools
-from courselink_mcp.service import Service
+from brightside_mcp.browser import BrowserSession, EndpointUnavailable, LoginRequired, RateLimited
+from brightside_mcp.config import Config
+from brightside_mcp.grades import fetch_grades, normalize, parse_html
+from brightside_mcp.server import API, create_app, register_tools
+from brightside_mcp.service import Service
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 'grades'
 
@@ -245,18 +245,18 @@ async def test_version_discovery_uses_existing_browser(service):
 
 @pytest.mark.parametrize('as_json', [True, False])
 def test_cli_reads_running_service_without_starting_or_logging_in(tmp_path, monkeypatch, capsys, as_json):
-    from courselink_mcp import cli
+    from brightside_mcp import cli
     config = Config(state=tmp_path, school=tmp_path)
     monkeypatch.setattr(cli.Config, 'load', lambda: config)
-    monkeypatch.setenv('COURSELINK_SERVER_TOKEN', 'synthetic-test-token')
-    monkeypatch.setenv('COURSELINK_SERVER_URL', 'http://localhost:9999')
+    monkeypatch.setenv('BRIGHTSIDE_SERVER_TOKEN', 'synthetic-test-token')
+    monkeypatch.setenv('BRIGHTSIDE_SERVER_URL', 'http://localhost:9999')
     calls = []
     def handle(request):
         calls.append(request)
         return httpx.Response(200, json={'courses': [], 'coverage': {'complete': True}})
     real_client = httpx.Client
     monkeypatch.setattr(httpx, 'Client', lambda **kwargs: real_client(transport=httpx.MockTransport(handle), **kwargs))
-    monkeypatch.setattr('sys.argv', ['courselink', 'grades', '--course', '123', '--refresh'] + (['--json'] if as_json else []))
+    monkeypatch.setattr('sys.argv', ['brightside', 'grades', '--course', '123', '--refresh'] + (['--json'] if as_json else []))
     cli.main()
     assert len(calls) == 1 and calls[0].method == 'GET'
     assert calls[0].url.path == '/api/grades'
@@ -266,7 +266,7 @@ def test_cli_reads_running_service_without_starting_or_logging_in(tmp_path, monk
 
 
 async def test_grade_cache_survives_store_reopen(service):
-    from courselink_mcp.store import Store
+    from brightside_mcp.store import Store
     await service.get_grades('123')
     expected = service.store.grades('123')
     other = Store(service.config.state / 'catalog.sqlite3')

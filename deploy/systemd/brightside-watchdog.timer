@@ -1,5 +1,5 @@
 [Unit]
-Description=Check CourseLink health every minute
+Description=Check Brightside health every minute
 
 [Timer]
 OnBootSec=2min

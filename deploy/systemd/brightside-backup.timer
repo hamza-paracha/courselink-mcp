@@ -1,5 +1,5 @@
 [Unit]
-Description=Keep seven daily CourseLink catalog snapshots
+Description=Keep seven daily Brightside catalog snapshots
 
 [Timer]
 OnCalendar=daily

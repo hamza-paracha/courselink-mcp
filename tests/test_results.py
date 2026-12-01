@@ -6,9 +6,9 @@ import zipfile
 
 import pytest
 
-from courselink_mcp.computer import Computer
-from courselink_mcp.config import Config
-from courselink_mcp.results import Results
+from brightside_mcp.computer import Computer
+from brightside_mcp.config import Config
+from brightside_mcp.results import Results
 
 
 def payload(member='src/main.c'):
@@ -66,7 +66,7 @@ async def test_laptop_download_is_verified_idempotent_and_preserves_edits(mailbo
     first = await computer.sync_results()
     assert first['complete'] and first['files'][0]['saved']
     path = Path(first['files'][0]['path'])
-    assert path.parent == mailbox.config.school / 'example/CourseLink Downloads/labs/lab4/submission'
+    assert path.parent == mailbox.config.school / 'example/Brightside Downloads/labs/lab4/submission'
     assert (await computer.sync_results())['files'][0]['saved'] is False
     path.write_bytes(b'my edits')
     assert not (await computer.sync_results())['complete']

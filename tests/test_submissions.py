@@ -9,11 +9,11 @@ import httpx
 import pytest
 from mcp.server.fastmcp import FastMCP
 
-from courselink_mcp.browser import BrowserSession
-from courselink_mcp.config import Config
-from courselink_mcp.server import API, create_app, register_tools
-from courselink_mcp.service import Service
-from courselink_mcp.submissions import lateness
+from brightside_mcp.browser import BrowserSession
+from brightside_mcp.config import Config
+from brightside_mcp.server import API, create_app, register_tools
+from brightside_mcp.service import Service
+from brightside_mcp.submissions import lateness
 
 
 class Browser:
@@ -112,7 +112,7 @@ def history_fixture(kind='two_submissions'):
 
 @pytest.mark.parametrize('evidence', ['both', 'marker', 'table'])
 def test_real_empty_history(evidence):
-    from courselink_mcp.submissions import parse_history
+    from brightside_mcp.submissions import parse_history
     html = history_fixture('empty_state')
     if evidence == 'marker':
         html = html.replace('d_gempty', '')
@@ -122,14 +122,14 @@ def test_real_empty_history(evidence):
 
 
 def test_real_empty_history_mismatched_folder():
-    from courselink_mcp.submissions import parse_history
+    from brightside_mcp.submissions import parse_history
     with pytest.raises(ValueError, match='selected folder does not match'):
         parse_history(history_fixture('empty_state'), '41002', None)
 
 
 @pytest.mark.parametrize('mutation', ['no_evidence', 'wrong_summary', 'row'])
 def test_real_empty_history_requires_recognized_evidence(mutation):
-    from courselink_mcp.submissions import parse_history
+    from brightside_mcp.submissions import parse_history
     html = history_fixture('empty_state')
     if mutation == 'row':
         html = html.replace('no-column-border=""></table>',
@@ -145,7 +145,7 @@ def test_real_empty_history_requires_recognized_evidence(mutation):
 
 
 def test_history_fixture_fields_and_deadline():
-    from courselink_mcp.submissions import parse_history
+    from brightside_mcp.submissions import parse_history
     rows, coverage = parse_history(history_fixture(), '41001', '2040-10-21T22:53:00Z')
     assert coverage == {'complete': True, 'errors': []}
     assert [r['submission_id'] for r in rows] == ['1000001', '1000002']
@@ -167,7 +167,7 @@ def test_history_fixture_fields_and_deadline():
 
 @pytest.mark.parametrize('size,expected', [('512 KB', 512 * 1024), ('1.2 GB', round(1.2 * 1024**3))])
 def test_multiple_files_and_sizes(size, expected):
-    from courselink_mcp.submissions import parse_history
+    from brightside_mcp.submissions import parse_history
     html = history_fixture('one_submission').replace('</a><span>&nbsp;(3.99 MB)</span></span>',
         '</a><span>&nbsp;(3.99 MB)</span></span>'
         f'<span class="dfl"><a href="/d2l/file/second"><span>second.zip</span></a><span> ({size})</span></span>')
@@ -186,7 +186,7 @@ def test_multiple_files_and_sizes(size, expected):
     ('<select aria-label="Page"><option selected>1</option><option>2</option></select>', False),
 ])
 def test_history_pagination(controls, complete):
-    from courselink_mcp.submissions import parse_history
+    from brightside_mcp.submissions import parse_history
     rows, coverage = parse_history(history_fixture('one_submission') + controls, '41001', None)
     assert len(rows) == 1
     assert coverage['complete'] is complete
@@ -249,7 +249,7 @@ async def test_history_workers_are_bounded_and_overlap(service):
 
 
 def test_history_winter_timezone():
-    from courselink_mcp.submissions import history_datetime
+    from brightside_mcp.submissions import history_datetime
     assert history_datetime('Jan 21, 2026 6:53 PM') == '2026-01-21T23:53:00Z'
     assert history_datetime('invalid') is None
 
@@ -265,6 +265,6 @@ async def test_paginated_history_is_partial(service):
 
 
 def test_filename_is_not_a_pagination_control():
-    from courselink_mcp.submissions import parse_history
+    from brightside_mcp.submissions import parse_history
     html = history_fixture('one_submission').replace('test_answer.zip', 'next_page.zip')
     assert parse_history(html, '41001', None)[1]['complete']

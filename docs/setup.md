@@ -4,36 +4,36 @@ For agent-assisted setup, ask your coding agent to follow [AGENTS.md](../AGENTS.
 
 Monitor your school's D2L Brightspace, keep versioned downloads, and search course materials through an MCP client. Run it on your own Mac or Linux machine and sign in with your own account in a dedicated browser window.
 
-The monitor indexes accessible content, assignment instructions, announcements, calendar events, and quiz metadata. It preserves file revisions, records changes, and extracts text from PDFs, Office documents, text files, and ZIP members. CourseLink access is read-only.
+The monitor indexes accessible content, assignment instructions, announcements, calendar events, and quiz metadata. It preserves file revisions, records changes, and extracts text from PDFs, Office documents, text files, and ZIP members. Access to Brightspace is read-only.
 
 ## Quick start
 
-For the one-line installer, see [Quick start](../README.md#quick-start). From a clone, `uv run courselink setup` guides the whole setup. The following section shows the equivalent manual steps.
+For the one-line installer, see [Quick start](../README.md#quick-start). From a clone, `uv run brightside setup` guides the whole setup. The following section shows the equivalent manual steps.
 
 Requires Python 3.11–3.14, [uv](https://docs.astral.sh/uv/), and macOS or Linux. On Windows, use WSL with a graphical browser environment; native Windows is not supported because the CLI uses POSIX file locking.
 
 ```sh
 git clone <repository-url>
-cd courselink-mcp
+cd brightside-mcp
 uv sync --locked
 uv run playwright install chromium
-uv run courselink init
-uv run courselink school
+uv run brightside init
+uv run brightside school
 ```
 
 On Linux, install Chromium's system dependencies if needed with `uv run playwright install --with-deps chromium`.
 
-`init` prints the location of your private `config.json`. On Linux, new installations use `$XDG_DATA_HOME/courselink-mcp` if `XDG_DATA_HOME` is absolute, or `~/.local/share/courselink-mcp` otherwise. On macOS, state stays in `~/Library/Application Support/CourseLink MCP`. Linux also keeps using that legacy directory if it already exists; no files are moved. To override these defaults, set `COURSELINK_STATE_DIR` to the same path for every command and MCP client.
+`init` prints the location of your private `config.json`. New installs use `$XDG_DATA_HOME/brightside` on Linux (or `~/.local/share/brightside` if `XDG_DATA_HOME` is missing or relative) and `~/Library/Application Support/Brightside` on macOS. Brightside reuses existing `~/Library/Application Support/CourseLink MCP` or `~/.local/share/courselink-mcp` directories, including the old `courselink-mcp` directory under a custom Linux XDG path. No files are moved. Set `BRIGHTSIDE_STATE_DIR` to override the location consistently for every command and MCP client. The old `COURSELINK_*` environment variables work when their matching `BRIGHTSIDE_*` variables aren't set.
 
-Existing installs default to University of Guelph if they do not specify a Brightspace origin. Use `courselink school NAME_OR_URL` before sign-in to select another school. A Brightspace URL is reduced to its HTTPS origin and verified against its API. Non-preset school names are sent to D2L's public directory; a school URL is not. To monitor another school once course data or selections exist, use a separate `COURSELINK_STATE_DIR` and a different private `port` if both monitors will be running.
+Existing installs default to University of Guelph if they do not specify a Brightspace origin. Use `brightside school NAME_OR_URL` before sign-in to select another school. A Brightspace URL is reduced to its HTTPS origin and verified against its API. Non-preset school names are sent to D2L's public directory; a school URL is not. To monitor another school once course data or selections exist, use a separate `BRIGHTSIDE_STATE_DIR` and a different private `port` if both monitors will be running.
 
 A new installation starts with **no courses selected**. Sign in, start the background monitor, and discover your courses:
 
 ```sh
-uv run courselink login
-uv run courselink start
-uv run courselink status
-uv run courselink courses
+uv run brightside login
+uv run brightside start
+uv run brightside status
+uv run brightside courses
 ```
 
 Complete sign-in and MFA in the separate Chromium window. `start` reuses an existing local monitor or starts one in the background; you can close the terminal afterward. The host must stay online. Wait for the initial scan to finish before reading the course list.
@@ -41,53 +41,53 @@ Complete sign-in and MFA in the separate Chromium window. `start` reuses an exis
 Select courses with their discovered IDs. The following ID is **fictional**:
 
 ```sh
-uv run courselink configure --course 123456=example-course
-uv run courselink check
+uv run brightside configure --course 123456=example-course
+uv run brightside check
 ```
 
-Repeat `--course ID=FOLDER` to add more courses. Selections are merged into the private config and take effect on the next scan without restarting. Folder names may contain letters, digits, hyphens, or underscores. Downloads are saved under `<school>/<course-folder>/CourseLink Downloads/`; `school` defaults to the private state's `downloads` directory.
+Repeat `--course ID=FOLDER` to add more courses. Selections are merged into the private config and take effect on the next scan without restarting. Folder names may contain letters, digits, hyphens, or underscores. Downloads are saved under `<school>/<course-folder>/Brightside Downloads/`, or in the existing `CourseLink Downloads/` folder for that course. `school` defaults to the private state's `downloads` directory.
 
-Use `uv run courselink serve` when you prefer a foreground monitor. Background startup logs are stored in the private state's `service.log`; `start` does not install a boot service.
+Use `uv run brightside serve` when you prefer a foreground monitor. Background startup logs are stored in the private state's `service.log`; `start` does not install a boot service.
 
 ## Connect an MCP client
 
 Register a supported local client without editing its config by hand:
 
 ```sh
-courselink connect --client claude-desktop --client cursor
+brightside connect --client claude-desktop --client cursor
 ```
 
-Options are `claude-desktop`, `claude-code`, `codex`, `chatgpt` (Codex-based desktop app only), `gemini` (Gemini CLI), and `cursor`. Add `--print` to preview without writes. If an existing config needs to change, it is backed up beside the original. Reload the client and confirm the CourseLink tools appear.
+Options are `claude-desktop`, `claude-code`, `codex`, `chatgpt` (Codex-based desktop app only), `gemini` (Gemini CLI), and `cursor`. Add `--print` to preview without writes. If an existing config needs to change, it is backed up beside the original. Reload the client and confirm the Brightside tools appear.
 
 Generate a ready-to-use client entry with your own paths:
 
 ```sh
-uv run courselink mcp-config
+uv run brightside mcp-config
 ```
 
-Merge the resulting `courselink` entry into your MCP client's private configuration. It uses the installed Python interpreter directly and automatically starts the local monitor when needed. Preserve other configured servers. Reload the client's MCP connection after adding it.
+Merge the resulting `brightside` entry into your MCP client's private configuration. It uses the installed Python interpreter directly and automatically starts the local monitor when needed. Preserve other configured servers. Reload the client's MCP connection after adding it.
 
-Alternatively, adapt [mcp-client.json](../examples/mcp-client.json), replacing its example clone path. If you use a custom `COURSELINK_STATE_DIR`, include that same value in the client's environment. The generated entry already includes it.
+Alternatively, adapt [mcp-client.json](../examples/mcp-client.json), replacing its example clone path. If you use a custom `BRIGHTSIDE_STATE_DIR`, include that same value in the client's environment. The generated entry already includes it.
 
-Plain `courselink stdio` connects to an existing monitor. `courselink stdio --start-service` starts a missing local monitor; it deliberately rejects custom server URL/token overrides. Use plain stdio for those remote configurations.
+Plain `brightside stdio` connects to an existing monitor. `brightside stdio --start-service` starts a missing local monitor; it deliberately rejects custom server URL/token overrides. Use plain stdio for those remote configurations.
 
 ### Setup CLI reference
 
 | Command | Purpose |
 | --- | --- |
-| `courselink setup [--school NAME_OR_URL] [--client CLIENT ...] [--yes] [--course ID=FOLDER ... or --all-current-courses] [--skip-login]` | Initialize state, install Chromium if needed, sign in, start the monitor, discover and select courses, and register clients. Repeat `--client` and `--course` for multiple entries. |
-| `courselink school [NAME_OR_URL]` | Show the configured school, or verify and save a school by name or HTTPS URL. Ambiguous names prompt for a choice in a terminal; otherwise they list candidate URLs and exit. |
-| `courselink connect --client CLIENT [--client CLIENT ...] [--print]` | Register only the CourseLink entry in one or more client configs, or preview it with `--print`. |
-| `courselink mcp-config` | Print the equivalent config entry for manual registration. |
-| `courselink status --json` / `courselink courses --json` | Read monitor health or discovered course IDs as JSON. Both commands also default to JSON without the flag. |
+| `brightside setup [--school NAME_OR_URL] [--client CLIENT ...] [--yes] [--course ID=FOLDER ... or --all-current-courses] [--skip-login]` | Initialize state, install Chromium if needed, sign in, start the monitor, discover and select courses, and register clients. Repeat `--client` and `--course` for multiple entries. |
+| `brightside school [NAME_OR_URL]` | Show the configured school, or verify and save a school by name or HTTPS URL. Ambiguous names prompt for a choice in a terminal; otherwise they list candidate URLs and exit. |
+| `brightside connect --client CLIENT [--client CLIENT ...] [--print]` | Register only the Brightside entry in one or more client configs, or preview it with `--print`. |
+| `brightside mcp-config` | Print the equivalent config entry for manual registration. |
+| `brightside status --json` / `brightside courses --json` | Read monitor health or discovered course IDs as JSON. Both commands also default to JSON without the flag. |
 
 Use `--yes` to skip terminal prompts, not browser sign-in. It requires an explicit `--school` and either course flags or `--skip-login`. If a school name is ambiguous, rerun with a candidate URL. With no `--client`, it registers detected clients and prints manual registration instructions if none are detected. `--skip-login` starts the monitor without waiting for sign-in and cannot be combined with course flags. To sign in afterward while the monitor is running, use `open_login` or rerun setup without `--skip-login`.
 
-Try asking your client to check for new assignments, find a lab's instructions, search downloaded documents, or list recently updated files. Course IDs and your configured folder names both work as course filters. Cached lists, changes, document search, and status include `freshness`: the last successful check time, its age, whether the latest scan completed, and whether a refresh is due. Routine “anything new?”, “anything new now?”, and “check for updates” questions use `list_changes` with the saved cursor, follow pagination, and report when CourseLink was last checked. Return the cache immediately, including while a scan is running or overdue; explain stale/partial coverage or an expired session instead of forcing a scan. An empty change list is not proof of no updates beyond that coverage. Only when the user explicitly asks to force a refresh, rescan, or bypass the cache, call `check_now(force_refresh=True)` and wait for a new completed scan before answering. These instructions are shared by the HTTP, stdio, and computer bridges. Reconnect clients after updating the server so they reload instructions and tool descriptions.
+Try asking your client to check for new assignments, find a lab's instructions, search downloaded documents, or list recently updated files. Course IDs and your configured folder names both work as course filters. Cached lists, changes, document search, and status include `freshness`: the last successful check time, its age, whether the latest scan completed, and whether a refresh is due. Routine “anything new?”, “anything new now?”, and “check for updates” questions use `list_changes` with the saved cursor, follow pagination, and report when Brightside was last checked. Return the cache immediately, including while a scan is running or overdue; explain stale/partial coverage or an expired session instead of forcing a scan. An empty change list is not proof of no updates beyond that coverage. Only when the user explicitly asks to force a refresh, rescan, or bypass the cache, call `check_now(force_refresh=True)` and wait for a new completed scan before answering. These instructions are shared by the HTTP, stdio, and computer bridges. Reconnect clients after updating the server so they reload instructions and tool descriptions.
 
 | Tool | Purpose |
 | --- | --- |
-| `courselink_status` | Authentication, freshness, scan errors, and index coverage |
+| `brightside_status` | Authentication, freshness, scan errors, and index coverage |
 | `list_courses` | Discover accessible courses and monitored folder mappings |
 | `list_submissions` | Read learner dropbox history or search by folder/filename with `query` |
 | `list_quizzes` | Read learner quiz summaries, optionally filtered by ID or name with `query` |
@@ -127,8 +127,8 @@ When the grade-values API returns 403 or 404, the service tries GET `/d2l/lms/gr
 To test against an existing service/session without starting it or opening sign-in:
 
 ```sh
-uv run courselink grades --json
-uv run courselink grades --course example-course --refresh --json
+uv run brightside grades --json
+uv run brightside grades --course example-course --refresh --json
 ```
 
 `--refresh` bypasses the grades cache. Without `--json`, the CLI prints a compact grade summary and coverage messages. It exits nonzero for incomplete coverage. These commands use the configured local/remote service and bearer authentication; they never own or open the browser profile themselves.
@@ -145,22 +145,22 @@ See [Quiz attempt tracking](quizzes.md) for read-only quiz schemas, coverage and
 
 See [Submission history](submissions.md) for filename and folder search, HTTP routes, and coverage limits.
 
-## Use CourseLink in Claude chat
+## Use Brightside in Claude chat
 
-CourseLink is an MCP server you connect to Claude, rather than a separate published CourseLink plugin in Anthropic’s directory. You can ask about deadlines, updates, and assignment instructions in a normal Claude conversation after setup. Claude Code is optional.
+Brightside is an MCP server you connect to Claude, rather than a separate published Brightside plugin in Anthropic’s directory. You can ask about deadlines, updates, and assignment instructions in a normal Claude conversation after setup. Claude Code is optional.
 
 ### Claude Desktop with a local monitor
 
-1. Complete the local installation and CourseLink sign-in above.
-2. Run `uv run courselink mcp-config`. Merge its generated `courselink` entry into `mcpServers` in your private `claude_desktop_config.json`, preserving other entries. Use Claude Desktop’s Developer settings to locate its configuration. Keep the generated executable, arguments, and environment together.
+1. Complete the local installation and sign in to Brightspace as described above.
+2. Run `uv run brightside mcp-config`. Merge its generated `brightside` entry into `mcpServers` in your private `claude_desktop_config.json`, preserving other entries. Use Claude Desktop’s Developer settings to locate its configuration. Keep the generated executable, arguments, and environment together.
 3. Restart Claude Desktop, then check Developer settings for the server’s connection status.
-4. In a normal chat, open **+ → Connectors**, enable CourseLink, and ask “anything new?” or “what does my next assignment require?”
+4. In a normal chat, open **+ → Connectors**, enable Brightside, and ask “anything new?” or “what does my next assignment require?”
 
 This local connection stays on your computer; it is not automatically available on claude.ai. See Anthropic’s [local MCP guide](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop).
 
 ### Claude on the web with a remote monitor
 
-Claude’s remote connectors run through Anthropic’s servers, so a localhost URL will not work. After configuring authenticated HTTPS access to your monitor’s `/mcp/` endpoint, open **Customize → Connectors → Add custom connector**, name it CourseLink, and enter that endpoint. CourseLink uses a fixed bearer token: configure `Authorization: Bearer <your-private-token>` in the connector’s **Request headers**. Keep authentication enabled and the token private. Then enable CourseLink under **+ → Connectors** in your chat. Organization accounts may require an administrator to add the connector.
+Claude’s remote connectors run through Anthropic’s servers, so a localhost URL will not work. After configuring authenticated HTTPS access to your monitor’s `/mcp/` endpoint, open **Customize → Connectors → Add custom connector**, name it Brightside, and enter that endpoint. Brightside uses a fixed bearer token: configure `Authorization: Bearer <your-private-token>` in the connector’s **Request headers**. Keep authentication enabled and the token private. Then enable Brightside under **+ → Connectors** in your chat. Organization accounts may require an administrator to add the connector.
 
 Remote hosting and HTTPS access are additional setup; the local installation does not configure them. See Anthropic’s [custom connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) for current controls and account availability.
 
@@ -168,7 +168,7 @@ Remote hosting and HTTPS access are additional setup; the local installation doe
 
 Defaults are a session check every 60 seconds, a metadata scan targeting every 5 minutes from scan start to scan start, and same-URL file byte rechecks every hour. Scans do not overlap, and a scan that overruns its interval gets at least a 60-second pause before the next scheduled scan. These are polling targets, not a guarantee of instant updates: scans, rate limiting, upstream outages, and login expiry can delay freshness. `download_file` forces a recheck. Scans download up to three files concurrently and reuse connections. Set `download_concurrency` to 1–4 in the private config to tune this, then restart the monitor. Content details use two concurrent metadata requests by default (`api_concurrency`, configurable from 1–4 with a restart). A shared cooldown pauses new metadata requests and file downloads after rate limiting. Numeric and HTTP-date `Retry-After` values are honored; long delays defer work rather than retrying early. Output order and partial-failure protection are preserved. `api_metrics` and each scan’s `api_activity_during_scan` report requests, rate-limit responses, and aggregate request time; the scan window can include a concurrent session check. Each scan also records `phases`, with wall time per section and API request, queue, cooldown, success, error and cancellation counters attributed to that phase, excluding unrelated keepalives. Overlapping request/queue totals are not wall time. Cached document reads bypass the parser queue. Extraction reuses one isolated worker process, recycled after 25 tasks; a 30-second timeout kills the worker and rebuilds the pool on the next request. SQLite builds with FTS5 trigram support use substring search indexes, rebuilt from cached rows when missing, with ranked document results. Short or non-ASCII queries and SQLite builds without trigram support retain the substring-search fallback. Unchanged content nodes reuse cached details when their TOC timestamp, node metadata and ancestor path match. Missing timestamps always trigger a detail fetch. Full details are refreshed at least once per `file_check_seconds` and on `verify_files=True` scans, to catch edits that do not update TOC timestamps. Failed content sections do not advance the TOC cache. Courses and their five metadata sections run concurrently within the shared API limit; linked files download in bounded batches, with each HTML level downloaded before its links are parsed. Phase wall times overlap and can sum to more than the scan duration. Hourly file checks send ETag/Last-Modified validators when the server supplies them; a 304 reuses saved bytes. Explicit downloads and `verify_files=True` ignore validators and check full bytes. Metadata is indexed before file downloads so it becomes visible sooner. SHA-256 detects replaced bytes, and earlier versions remain available. The first scan is a discovery baseline, not evidence that the instructor just uploaded those files.
 
-A valid session can be kept active, but institution policy, forced sign-out, MFA, and revoked sessions can still require manual login. Use `open_login` while the local service is running, or stop the service and run `courselink login` again. The browser profile has one owner at a time. Cached data remains readable after authentication expires; new scans and downloads require sign-in. The service host must stay online for continuous monitoring.
+A valid session can be kept active, but institution policy, forced sign-out, MFA, and revoked sessions can still require manual login. Use `open_login` while the local service is running, or stop the service and run `brightside login` again. The browser profile has one owner at a time. Cached data remains readable after authentication expires; new scans and downloads require sign-in. The service host must stay online for continuous monitoring.
 
 The monitor connects to the configured Brightspace school and discovers its available API versions at runtime. External services are indexed as links and are not crawled.
 
@@ -182,26 +182,28 @@ The state directory is protected with owner-only permissions. The service binds 
 
 ## Optional Linux service
 
-Clone into `~/courselink-mcp`, install dependencies and Chromium, then initialize and sign in using the intended server state location:
+Clone into `~/brightside-mcp`, install dependencies and Chromium, then initialize and sign in using the intended server state location:
 
 ```sh
-uv run courselink init
-uv run courselink login
+uv run brightside init
+uv run brightside login
 ```
 
 Initial sign-in needs a graphical environment. For a headless server, use the remote login helper below from a computer with a browser. Set `"headless": true` in the server's private configuration before starting the service.
 
-[deploy/systemd/courselink.service](../deploy/systemd/courselink.service) is a user service template. Adjust its clone path if needed. It uses the same state discovery as the CLI. If the systemd user manager and your shell have different environments, set `Environment="COURSELINK_STATE_DIR=/absolute/private/state/path"` in the service and any watchdog or backup units, matching the directory printed by `courselink init`. Keep any existing explicit state path when upgrading a service. Then install the unit:
+[deploy/systemd/brightside.service](../deploy/systemd/brightside.service) is a user service template. Adjust its clone path if needed. It uses the same state discovery as the CLI. If the systemd user manager and your shell have different environments, set `Environment="BRIGHTSIDE_STATE_DIR=/absolute/private/state/path"` in the service and any watchdog or backup units, matching the directory printed by `brightside init`. Keep any existing explicit state path when upgrading a service. Then install the unit:
 
 ```sh
 mkdir -p ~/.config/systemd/user
-cp deploy/systemd/courselink.service ~/.config/systemd/user/
+cp deploy/systemd/brightside.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now courselink.service
-journalctl --user -u courselink.service -n 50 --no-pager
+systemctl --user enable --now brightside.service
+journalctl --user -u brightside.service -n 50 --no-pager
 ```
 
 For stuck-process recovery and verified daily catalog backups, follow [reliability.md](reliability.md).
+
+When upgrading an existing systemd deployment, disable the old `courselink.service` and any `courselink-watchdog.timer` and `courselink-backup.timer` before starting their Brightside replacements. Stop any running old watchdog or backup service first so both versions do not use the same state.
 
 To continue after logout, enable lingering for your own server account with `loginctl enable-linger` if your host permits it.
 
@@ -213,24 +215,24 @@ uv run python scripts/remote-login.py \
   --state-dir /absolute/server/state/path
 ```
 
-The server state directory must already exist, and both the local and remote state must be configured for the same school. The helper signs in locally with a temporary browser profile, sends the Brightspace session over SSH, and restarts the user service. It uses `courselink.service` unless you pass `--service`. Its temporary profile is removed afterward. Neither passwords nor session contents are printed.
+The server state directory must already exist, and both the local and remote state must be configured for the same school. The helper signs in locally with a temporary browser profile, sends the Brightspace session over SSH, and restarts the user service. It uses `brightside.service` unless you pass `--service`. Its temporary profile is removed afterward. Neither passwords nor session contents are printed.
 
 To copy remote downloads and metadata into your own local folders, configure the local private course mappings, then provide your server details:
 
 ```sh
-export COURSELINK_REMOTE_HOST=your-ssh-host
-export COURSELINK_REMOTE_STATE_DIR=/absolute/server/state/path
-export COURSELINK_REMOTE_EXECUTABLE=/absolute/server/clone/.venv/bin/courselink
-uv run courselink sync
+export BRIGHTSIDE_REMOTE_HOST=your-ssh-host
+export BRIGHTSIDE_REMOTE_STATE_DIR=/absolute/server/state/path
+export BRIGHTSIDE_REMOTE_EXECUTABLE=/absolute/server/clone/.venv/bin/brightside
+uv run brightside sync
 ```
 
-`courselink computer-stdio` exposes the usual remote tools plus `download_to_computer`, `sync_to_computer`, and `computer_sync_status`. Use that subcommand in your local MCP client configuration and supply the same environment variables. Transfers verify SHA-256 and preserve locally edited files. Server details have no built-in defaults.
+`brightside computer-stdio` exposes the usual remote tools plus `download_to_computer`, `sync_to_computer`, and `computer_sync_status`. Use that subcommand in your local MCP client configuration and supply the same environment variables. Transfers verify SHA-256 and preserve locally edited files. Server details have no built-in defaults.
 
-For a remote MCP connection, run the server's `courselink stdio` over SSH. Supply your own SSH host, executable path, and `COURSELINK_STATE_DIR`; keep those details in your private client configuration. The bridge uses the token on the server. File paths returned by tools refer to the service host; use `read_file` to retrieve saved bytes.
+For a remote MCP connection, run the server's `brightside stdio` over SSH. Supply your own SSH host, executable path, and `BRIGHTSIDE_STATE_DIR`; keep those details in your private client configuration. The bridge uses the token on the server. File paths returned by tools refer to the service host; use `read_file` to retrieve saved bytes.
 
 ### Completed-work mailbox
 
-An authenticated coding assistant can save requested ZIP deliverables with `save_completed_work`, source item IDs, and a verification report. ZIPs are immutable and limited to 6 MiB. With the Mac bridge configured, run `uv run courselink sync-results` to verify and copy them into the mapped course’s download folder.
+An authenticated coding assistant can save requested ZIP deliverables with `save_completed_work`, source item IDs, and a verification report. ZIPs are immutable and limited to 6 MiB. With the Mac bridge configured, run `uv run brightside sync-results` to verify and copy them into the mapped course’s download folder.
 
 ## HTTP API
 
@@ -274,4 +276,4 @@ Tests use synthetic courses and mocked requests; no live account is needed. They
 
 Released under the [MIT License](../LICENSE).
 
-Computer sync scans for updates, then copies saved versions without downloading every file from CourseLink again. It fetches the latest versions once per course and transfers new files in chunks up to 2 MiB, verifying size and SHA-256 before publishing them locally. A private `computer-hashes.json` manifest reuses local hashes while size, modification/change times and inode match; local edits trigger a new hash. Fresh scans are polled every 0.5 seconds initially, then every 2 seconds. Same-URL byte changes are checked on the configured file-check interval. Use `download_to_computer(refresh=True)` to force an immediate recheck of one file, or `sync_to_computer(refresh=False)` to copy cached files without requesting a scan.
+Computer sync scans for updates, then copies saved versions without downloading every file from Brightspace again. It fetches the latest versions once per course and transfers new files in chunks up to 2 MiB, verifying size and SHA-256 before publishing them locally. A private `computer-hashes.json` manifest reuses local hashes while size, modification/change times and inode match; local edits trigger a new hash. Fresh scans are polled every 0.5 seconds initially, then every 2 seconds. Same-URL byte changes are checked on the configured file-check interval. Use `download_to_computer(refresh=True)` to force an immediate recheck of one file, or `sync_to_computer(refresh=False)` to copy cached files without requesting a scan.

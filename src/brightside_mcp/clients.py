@@ -13,8 +13,8 @@ CLIENTS = ('claude-desktop', 'claude-code', 'codex', 'chatgpt', 'gemini', 'curso
 
 def mcp_entry(state):
     return {'command': os.path.abspath(sys.executable),
-            'args': ['-m', 'courselink_mcp.cli', 'stdio', '--start-service'],
-            'env': {'COURSELINK_STATE_DIR': str(state.resolve())}}
+            'args': ['-m', 'brightside_mcp.cli', 'stdio', '--start-service'],
+            'env': {'BRIGHTSIDE_STATE_DIR': str(state.resolve())}}
 
 
 def config_path(client):
@@ -51,8 +51,9 @@ def _json_config(original, entry):
     if not isinstance(data, dict) or not isinstance(data.get('mcpServers', {}), dict):
         raise ValueError('Client config and mcpServers must both be JSON objects.')
     servers = data.setdefault('mcpServers', {})
-    present = 'courselink' in servers
-    servers['courselink'] = entry
+    present = 'brightside' in servers or 'courselink' in servers
+    servers.pop('courselink', None)
+    servers['brightside'] = entry
     return json.dumps(data, indent=2, ensure_ascii=False) + '\n', present
 
 
@@ -65,14 +66,14 @@ def _toml_config(original, entry):
     servers = data.get('mcp_servers', {})
     if not isinstance(servers, dict):
         raise ValueError('mcp_servers must be a TOML table.')
-    if servers.get('courselink') == entry:
+    if servers.get('brightside') == entry and 'courselink' not in servers:
         return original
-    body = ('[mcp_servers.courselink]\n'
+    body = ('[mcp_servers.brightside]\n'
             f'command = {_toml_string(entry["command"])}\n'
             'args = [' + ', '.join(map(_toml_string, entry['args'])) + ']\n'
-            '\n[mcp_servers.courselink.env]\n'
+            '\n[mcp_servers.brightside.env]\n'
             + ''.join(f'{key} = {_toml_string(value)}\n' for key, value in entry['env'].items()))
-    if 'courselink' not in servers:
+    if not {'brightside', 'courselink'}.intersection(servers):
         updated = original + ('\n\n' if original else '') + body
     else:
         lines = original.splitlines(keepends=True)
@@ -81,22 +82,23 @@ def _toml_config(original, entry):
             if not line.lstrip().startswith('['):
                 continue
             try:
-                header = tomllib.loads(line + '\n__courselink_marker__ = true')
+                header = tomllib.loads(line + '\n__brightside_marker__ = true')
                 tomllib.loads(''.join(lines[:index]))
             except tomllib.TOMLDecodeError:
                 continue
             table = header.get('mcp_servers')
-            target = isinstance(table, dict) and 'courselink' in table
+            target = isinstance(table, dict) and bool({'brightside', 'courselink'}.intersection(table))
             sections.append((index, target))
         kept = lines[:sections[0][0]] if sections else lines
         for (start, target), (end, _) in zip(sections, sections[1:] + [(len(lines), False)]):
             if not target:
                 kept.extend(lines[start:end])
         updated = ''.join(kept) + ('\n\n' if kept else '') + body
-    data.setdefault('mcp_servers', {})['courselink'] = entry
+    servers.pop('courselink', None)
+    data.setdefault('mcp_servers', {})['brightside'] = entry
     if tomllib.loads(updated) != data:
-        raise ValueError('Could not replace only the CourseLink TOML table; use a dedicated '
-                         '[mcp_servers.courselink] section.')
+        raise ValueError('Could not replace only the Brightside TOML table; use a dedicated '
+                         '[mcp_servers.brightside] section.')
     return updated
 
 
@@ -131,7 +133,7 @@ def connect(client, entry):
             handle.write(original_bytes)
             backup = Path(handle.name)
     if binary:
-        subprocess.run([binary, 'mcp', 'add-json', '--scope', 'user', 'courselink',
+        subprocess.run([binary, 'mcp', 'add-json', '--scope', 'user', 'brightside',
                         json.dumps(entry)], check=True, stdin=subprocess.DEVNULL)
     else:
         _write_private(path, updated)

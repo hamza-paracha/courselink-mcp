@@ -16,11 +16,11 @@ def grade_error(exc):
     if isinstance(exc, LoginRequired):
         return 'Sign in through the existing service to refresh grades.'
     if isinstance(exc, RateLimited):
-        return 'CourseLink rate limited the grades request; retry later.'
+        return 'Brightspace rate limited the grades request; retry later.'
     if isinstance(exc, (TimeoutError, BrowserTimeoutError)):
-        return 'CourseLink grades request timed out; retry later.'
+        return 'Brightspace grades request timed out; retry later.'
     if isinstance(exc, EndpointUnavailable) and exc.status_code in (403, 404):
-        return f'CourseLink grades endpoint returned HTTP {exc.status_code}.'
+        return f'Brightspace grades endpoint returned HTTP {exc.status_code}.'
     return 'Grades request failed or returned an unrecognized response.'
 
 

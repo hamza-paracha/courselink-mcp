@@ -4,9 +4,9 @@ import hashlib
 import httpx
 import pytest
 
-from courselink_mcp.browser import LoginRequired
-from courselink_mcp.config import Config
-from courselink_mcp.service import Service
+from brightside_mcp.browser import LoginRequired
+from brightside_mcp.config import Config
+from brightside_mcp.service import Service
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ async def download_service(tmp_path, monkeypatch):
     service.store.reconcile('1', 'content', [row])
     real_client = httpx.AsyncClient
     def mock(handler):
-        monkeypatch.setattr('courselink_mcp.service.httpx.AsyncClient',
+        monkeypatch.setattr('brightside_mcp.service.httpx.AsyncClient',
             lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
     yield service, row, mock
     await service.close()
@@ -101,7 +101,7 @@ async def test_scan_downloads_are_bounded_and_reuse_a_client(download_service):
 
 
 async def test_document_reads_reuse_cache_but_allow_forced_refresh(download_service):
-    from courselink_mcp.server import API
+    from brightside_mcp.server import API
     service, row, mock = download_service
     calls = 0
     def handler(request):
@@ -148,7 +148,7 @@ async def test_pooled_downloads_use_current_browser_cookies(download_service):
 
 async def test_rate_limit_cancels_remaining_batch_work(download_service):
     import asyncio
-    from courselink_mcp.browser import RateLimited
+    from brightside_mcp.browser import RateLimited
     service, row, mock = download_service
     rows = [dict(row, id=f'1:content:{i}', download_path=f'/content/{i}.pdf') for i in range(10)]
     service.store.reconcile('1', 'content', rows)
@@ -267,7 +267,7 @@ async def test_download_rate_limit_also_gates_metadata(download_service):
     import time
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
-    from courselink_mcp.browser import RateLimited
+    from brightside_mcp.browser import RateLimited
     service, row, mock = download_service
     mock(lambda request: httpx.Response(429, headers={'retry-after': '120'}))
     with pytest.raises(RateLimited):

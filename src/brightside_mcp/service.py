@@ -18,6 +18,7 @@ import httpx
 
 from .browser import BrowserSession, LoginRequired, RateLimited
 from .catalog import Catalog, linked_files
+from .config import download_dir
 from .store import Store, now, safe_name
 from .grades import fetch_grades, grade_error, has_grade
 from .extract import EXTRACTOR_VERSION, extract_path, worker_limits
@@ -182,10 +183,10 @@ class Service:
                     self.verify_files_requested = False
                     await asyncio.wait_for(self.scan(verify_files=verify_files), 1800)
                 except Exception as exc:
-                    log.warning('CourseLink scan failed: %s', type(exc).__name__)
+                    log.warning('Brightside scan failed: %s', type(exc).__name__)
                     self.store.set_state('last_error', {'time': now(), 'message': str(exc)[:300]})
             self.heartbeats['scan'] = time.monotonic()
-            # Aim for start-to-start polling, without hammering CourseLink after a slow scan.
+            # Aim for start-to-start polling, without hammering Brightspace after a slow scan.
             delay = max(60, self.config.poll_seconds - (time.monotonic() - cycle_started))
             try:
                 await asyncio.wait_for(self.wake.wait(), delay)
@@ -214,7 +215,7 @@ class Service:
                 'monitored_courses': self.config.courses, 'api_versions': self.browser.versions,
                 'text_index': self.store.index_status(),
                 'coverage_scope': 'Accessible content, assignments, announcements, calendar and quiz metadata '
-                    'for selected courses, plus linked files under CourseLink /content/ and /shared/. '
+                    'for selected courses, plus linked files under Brightspace /content/ and /shared/. '
                     'Hidden/locked material, external services and quiz questions are outside this scope. '
                     'A complete scan does not guarantee every file is text-extractable; inspect text_index and document warnings.',
                 'note': 'Cached results remain readable offline. The host running this service must be online for monitoring.'}
@@ -504,7 +505,7 @@ class Service:
         folder = self.config.courses.get(course)
         if not folder:
             raise ValueError('This course is not enabled for downloads.')
-        root = (self.config.school / folder / 'CourseLink Downloads').resolve()
+        root = download_dir(self.config.school / folder).resolve()
         expected = (self.config.school / folder).resolve()
         if not root.is_relative_to(self.config.school) or not root.is_relative_to(expected):
             raise ValueError('Download directory escapes the school folder.')
@@ -559,7 +560,7 @@ class Service:
                         try:
                             url = self.browser.url(redirect)
                         except ValueError:
-                            raise LoginRequired('Download redirected outside CourseLink; sign in again.')
+                            raise LoginRequired('Download redirected outside Brightspace; sign in again.')
                         if any(part in url.lower() for part in ('/login', '/auth/', '/saml')):
                             raise LoginRequired('Download requires sign-in.')
                         continue
@@ -597,7 +598,7 @@ class Service:
                     version = self.store.latest_version(item_id)
                     self.store.file_checked(row)
                     return {'item_id': item_id, 'new_version': changed, 'version': version}
-            raise RuntimeError('Too many redirects for a CourseLink file.')
+            raise RuntimeError('Too many redirects for a Brightspace file.')
         finally:
             if temp and temp.exists():
                 temp.unlink()

@@ -34,18 +34,34 @@ def normalize_origin(value: str) -> str:
     return f'https://{host}' + (f':{port}' if port not in (None, 443) else '')
 
 
+def env_setting(name, default=None):
+    return os.environ.get(f'BRIGHTSIDE_{name}', os.environ.get(f'COURSELINK_{name}', default))
+
+
 def state_dir() -> Path:
-    override = os.environ.get('COURSELINK_STATE_DIR')
+    override = env_setting('STATE_DIR')
     if override is not None:
         return Path(override).expanduser()
     home = Path.home()
-    legacy = home / 'Library/Application Support/CourseLink MCP'
-    if sys.platform == 'darwin' or legacy.is_dir():
+    support = home / 'Library/Application Support'
+    legacy = support / 'CourseLink MCP'
+    if legacy.is_dir():
         return legacy
-    data_home = Path(os.environ.get('XDG_DATA_HOME', ''))
+    data_home = Path(os.environ.get('XDG_DATA_HOME', '')) if sys.platform != 'darwin' else Path()
     if not data_home.is_absolute():
         data_home = home / '.local/share'
-    return data_home / 'courselink-mcp'
+    for old_home in (data_home, home / '.local/share'):
+        legacy = old_home / 'courselink-mcp'
+        if legacy.is_dir():
+            return legacy
+    return support / 'Brightside' if sys.platform == 'darwin' else data_home / 'brightside'
+
+
+def download_dir(course_dir: Path) -> Path:
+    legacy = course_dir / 'CourseLink Downloads'
+    if legacy.is_dir() or legacy.is_symlink():
+        return legacy
+    return course_dir / 'Brightside Downloads'
 
 
 def protect_private_file(path):

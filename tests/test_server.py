@@ -1,13 +1,13 @@
 import json
 import httpx
 import pytest
-from courselink_mcp.config import Config
-from courselink_mcp.server import create_app, API
-from courselink_mcp.service import Service
+from brightside_mcp.config import Config
+from brightside_mcp.server import create_app, API
+from brightside_mcp.service import Service
 
 
 SHARED_TOOLS = {
-    'courselink_status', 'list_courses', 'open_login', 'get_grades', 'list_quizzes',
+    'brightside_status', 'list_courses', 'open_login', 'get_grades', 'list_quizzes',
     'list_submissions', 'deadline_digest', 'list_items', 'get_item', 'search_documents',
     'read_document', 'list_changes', 'check_now', 'list_file_versions', 'download_file',
     'read_file', 'automation_context', 'save_completed_work', 'list_completed_work',
@@ -19,8 +19,8 @@ async def test_tool_inventory_and_schemas_match_across_transports(setup, monkeyp
     from contextlib import asynccontextmanager
     from unittest.mock import AsyncMock
     from mcp.server.fastmcp import FastMCP
-    import courselink_mcp.computer as computer
-    from courselink_mcp.server import stdio
+    import brightside_mcp.computer as computer
+    from brightside_mcp.server import stdio
 
     config, service = setup
     monkeypatch.setattr(service, 'start', AsyncMock())
@@ -190,7 +190,7 @@ async def test_overdue_cache_reads_do_not_scan_or_wait(setup):
     service.store.reconcile('1', 'assignment', [
         {'id': '1:assignment:2', 'course_id': '1', 'kind': 'assignment', 'title': 'Cached assignment'}])
     async def forbidden(*args, **kwargs):
-        raise AssertionError('Cached reads must not contact CourseLink')
+        raise AssertionError('Cached reads must not contact Brightside')
     service.scan = forbidden
     service.catalog.courses = forbidden
     api = API(service)
@@ -208,7 +208,7 @@ async def test_overdue_cache_reads_do_not_scan_or_wait(setup):
 
 @pytest.mark.parametrize('arguments', [{}, {'verify_files': True}, {'force_refresh': False}])
 async def test_check_now_defaults_to_cache_even_for_legacy_clients(setup, arguments):
-    from courselink_mcp.server import register_tools
+    from brightside_mcp.server import register_tools
     _, service = setup
     registered = {}
     class Registry:
@@ -231,7 +231,7 @@ async def test_check_now_defaults_to_cache_even_for_legacy_clients(setup, argume
 async def test_background_poll_accounts_for_scan_time(setup, monkeypatch, scan_seconds, expected_delay):
     import asyncio
     from types import SimpleNamespace
-    import courselink_mcp.service as service_module
+    import brightside_mcp.service as service_module
     _, service = setup
     service.ready.set()
     service.browser.status = {'state': 'authenticated'}
@@ -284,7 +284,7 @@ async def test_parent_failure_preserves_links_and_reports_stale_cache(setup):
 
 async def test_deadline_digest_is_sorted_cached_and_lists_course(setup, monkeypatch):
     from datetime import datetime, timezone
-    import courselink_mcp.server as server
+    import brightside_mcp.server as server
 
     class Clock(datetime):
         @classmethod
@@ -358,7 +358,7 @@ async def test_cached_summary_validation(setup, value):
 
 async def test_compact_catalog_preserves_categories_and_rest_defaults(setup):
     from mcp.server.fastmcp import FastMCP
-    from courselink_mcp.server import register_tools
+    from brightside_mcp.server import register_tools
 
     _, service = setup
     starter = {'id': 'starter', 'course_id': '1', 'kind': 'linked_file', 'title': 'Starter ZIP',

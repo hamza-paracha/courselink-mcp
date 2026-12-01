@@ -17,7 +17,7 @@ def timestamp(value):
         return None
     result = datetime.fromisoformat(value.replace('Z', '+00:00'))
     if result.tzinfo is None:
-        raise ValueError('CourseLink date has no timezone.')
+        raise ValueError('Brightside date has no timezone.')
     return result
 
 

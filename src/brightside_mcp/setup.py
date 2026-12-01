@@ -49,7 +49,7 @@ def set_school(config, value, *, noninteractive=False):
         labels = [f'{school.name} ({school.base_url})' for school in selected]
         if noninteractive or not sys.stdin.isatty():
             instruction = ('Rerun setup with --school set to one of these URLs' if noninteractive
-                           else 'Run courselink school with one of these URLs')
+                           else 'Run brightside school with one of these URLs')
             raise ValueError(f'Multiple schools matched. {instruction}:\n'
                              + '\n'.join(labels))
         index, = choose('Choose a school by number: ', labels)
@@ -58,7 +58,7 @@ def set_school(config, value, *, noninteractive=False):
         with profile_lock(config):
             if config.courses or (config.state / 'catalog.sqlite3').exists():
                 raise ValueError('This state already has a course catalog or selections. Use a new '
-                                 'COURSELINK_STATE_DIR (and a separate port if both monitors run) for another school.')
+                                 'BRIGHTSIDE_STATE_DIR (and a separate port if both monitors run) for another school.')
             config.update_school(selected.base_url, selected.name)
     elif selected.name != config.school_name:
         config.update_school(selected.base_url, selected.name)
@@ -88,9 +88,9 @@ def connect_clients(state, selected, dry_run=False):
                 print(f'Backup: {backup}')
             seen.add(path)
     if dry_run:
-        print(json.dumps({'mcpServers': {'courselink': entry}}, indent=2))
+        print(json.dumps({'mcpServers': {'brightside': entry}}, indent=2))
     elif selected:
-        print('Reload the client and verify that its CourseLink tools are visible.')
+        print('Reload the client and verify that its Brightside tools are visible.')
 
 
 def _operation(client, method, operation, **kwargs):
@@ -138,7 +138,7 @@ def _discover_courses(client, *, require_current=False):
         report = status.get('last_scan') or {}
         return report if report.get('finished_at') and report.get('started_at') != previous.get('started_at') else None
 
-    report = _wait(finished, 1800, 'No scan finished. Run courselink status to check progress.')
+    report = _wait(finished, 1800, 'No scan finished. Run brightside status to check progress.')
     errors = report.get('errors', [])
     if errors:
         print('Scan reported incomplete coverage:', file=sys.stderr)
@@ -147,10 +147,10 @@ def _discover_courses(client, *, require_current=False):
         if 'enrollment' not in report.get('phases', {}) or any(
             error['section'] in ('scan', 'session') for error in errors
         ):
-            raise ValueError('Course discovery did not finish. Run courselink status for details.')
+            raise ValueError('Course discovery did not finish. Run brightside status for details.')
     if require_current and 'enrolled_course_ids' not in report:
         raise ValueError('The running monitor cannot identify current enrollments. '
-                         'Restart it with the updated CourseLink, then rerun setup.')
+                         'Restart it with the updated Brightside, then rerun setup.')
     courses = _operation(client, 'GET', 'courses')['courses']
     if 'enrolled_course_ids' not in report:
         return courses
@@ -211,10 +211,10 @@ def guided_setup(config, school=None, selected_clients=None, skip_login=False, *
                 _login_running(client, config)
         ensure_service(config)
         if skip_login:
-            print('Sign-in and course selection skipped. Run courselink setup again after signing in.')
+            print('Sign-in and course selection skipped. Run brightside setup again after signing in.')
         else:
             _wait(lambda: _operation(client, 'GET', 'status')['session']['state'] == 'authenticated', 120,
-                  'Monitor did not verify the session. Run courselink status for details.')
+                  'Monitor did not verify the session. Run brightside status for details.')
             courses = _discover_courses(client, require_current=course_mappings is not None or all_current_courses)
             mappings = {}
             if course_mappings is not None:
@@ -236,7 +236,7 @@ def guided_setup(config, school=None, selected_clients=None, skip_login=False, *
             elif course_mappings is None and not all_current_courses:
                 for course in courses:
                     print(f'{course["id"]}: {course["name"]}')
-                print('Use courselink configure --course ID=FOLDER to select courses.')
+                print('Use brightside configure --course ID=FOLDER to select courses.')
             if mappings:
                 config.update_courses(mappings)
                 _operation(client, 'POST', 'scan', json={'force_refresh': True})
@@ -246,10 +246,10 @@ def guided_setup(config, school=None, selected_clients=None, skip_login=False, *
         if yes:
             selected_clients = detected
             if not detected:
-                print('No MCP clients detected. Rerun with --client CLIENT or use courselink mcp-config.')
+                print('No MCP clients detected. Rerun with --client CLIENT or use brightside mcp-config.')
         elif detected:
             indices = choose('Detected clients (comma-separated, all, or Enter to skip): ', detected, multiple=True)
             selected_clients = [detected[i] for i in indices]
         else:
-            print('No MCP clients detected. Register one later with courselink connect --client CLIENT.')
+            print('No MCP clients detected. Register one later with brightside connect --client CLIENT.')
     connect_clients(config.state, selected_clients or [])

@@ -3,8 +3,8 @@ import json
 import time
 from types import SimpleNamespace
 
-from courselink_mcp.browser import BrowserSession
-from courselink_mcp.config import Config
+from brightside_mcp.browser import BrowserSession
+from brightside_mcp.config import Config
 
 
 async def test_keepalive_saves_only_the_configured_school_session(tmp_path):
@@ -86,7 +86,7 @@ async def test_rate_limit_cooldown_applies_to_new_calls_too(tmp_path):
 
 async def test_long_cooldown_defers_without_early_retry(tmp_path):
     import pytest
-    from courselink_mcp.browser import RateLimited
+    from brightside_mcp.browser import RateLimited
     browser = BrowserSession(Config(state=tmp_path, school=tmp_path))
     calls = 0
     response = Response(429)
@@ -108,9 +108,9 @@ async def test_long_cooldown_defers_without_early_retry(tmp_path):
 
 
 def test_retry_after_dates_and_malformed_values(monkeypatch):
-    from courselink_mcp.browser import retry_after_seconds
+    from brightside_mcp.browser import retry_after_seconds
     from email.utils import formatdate
-    monkeypatch.setattr('courselink_mcp.browser.time.time', lambda: 1000000)
+    monkeypatch.setattr('brightside_mcp.browser.time.time', lambda: 1000000)
     assert retry_after_seconds(formatdate(1000120, usegmt=True)) == 120
     assert retry_after_seconds('3600') == 3600
     assert retry_after_seconds('-1') == 1

@@ -71,10 +71,10 @@ def watchdog(config, tunnel=False):
         records = {}
     with httpx.Client(timeout=10, trust_env=False, follow_redirects=False) as client:
         healthy = monitor_healthy(client, config)
-        checks = {'courselink.service': healthy}
+        checks = {'brightside.service': healthy}
         # Give the backend time to recover before judging tunnel connectivity.
         if tunnel and healthy:
-            checks['courselink-tunnel.service'] = tunnel_ready(client)
+            checks['brightside-tunnel.service'] = tunnel_ready(client)
     actions = []
     timestamp = time.time()
     for unit, ok in checks.items():

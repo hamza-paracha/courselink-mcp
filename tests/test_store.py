@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from courselink_mcp.store import Store, safe_name
+from brightside_mcp.store import Store, safe_name
 
 
 def content(title='Lab 1', **kw):
@@ -83,7 +83,7 @@ def test_listing_preserves_item_details_without_per_item_queries(tmp_path):
 
 
 def test_reconcile_unchanged_items_refreshes_seen_without_reindexing(tmp_path, monkeypatch):
-    import courselink_mcp.store as storage
+    import brightside_mcp.store as storage
 
     store = Store(tmp_path / 'db')
     row = content()

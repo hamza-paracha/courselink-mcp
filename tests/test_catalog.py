@@ -1,7 +1,7 @@
 import pytest
-from courselink_mcp.browser import BrowserSession, LoginRequired, EndpointUnavailable
-from courselink_mcp.catalog import Catalog, linked_files, category
-from courselink_mcp.config import Config
+from brightside_mcp.browser import BrowserSession, LoginRequired, EndpointUnavailable
+from brightside_mcp.catalog import Catalog, linked_files, category
+from brightside_mcp.config import Config
 
 
 class FakeBrowser:

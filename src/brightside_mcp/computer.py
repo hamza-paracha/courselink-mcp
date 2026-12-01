@@ -16,10 +16,11 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.server.fastmcp import FastMCP
 
+from .config import download_dir, env_setting
 from .server import MCP_INSTRUCTIONS, register_tools
 from .store import safe_name
 
-OPERATIONS = dict(status='courselink_status', courses='list_courses', items='list_items',
+OPERATIONS = dict(status='brightside_status', courses='list_courses', items='list_items',
     item='get_item', document='read_document', search_documents='search_documents',
     changes='list_changes', versions='list_file_versions',
     download='download_file', read_file='read_file', scan='check_now', login='open_login',
@@ -31,15 +32,15 @@ OPERATIONS = dict(status='courselink_status', courses='list_courses', items='lis
 
 @asynccontextmanager
 async def connect():
-    host = os.environ.get('COURSELINK_REMOTE_HOST', '')
-    state = os.environ.get('COURSELINK_REMOTE_STATE_DIR', '')
-    executable = os.environ.get('COURSELINK_REMOTE_EXECUTABLE', '')
+    host = env_setting('REMOTE_HOST', '')
+    state = env_setting('REMOTE_STATE_DIR', '')
+    executable = env_setting('REMOTE_EXECUTABLE', '')
     if not host.strip() or host.startswith('-'):
-        raise ValueError('Set COURSELINK_REMOTE_HOST to your SSH host or alias.')
+        raise ValueError('Set BRIGHTSIDE_REMOTE_HOST to your SSH host or alias.')
     if not PurePosixPath(state).is_absolute() or not PurePosixPath(executable).is_absolute():
-        raise ValueError('Set COURSELINK_REMOTE_STATE_DIR and COURSELINK_REMOTE_EXECUTABLE to absolute server paths.')
-    command = ('env ' + shlex.quote('COURSELINK_STATE_DIR=' + state) + ' '
-               + shlex.quote(executable) + ' stdio')
+        raise ValueError('Set BRIGHTSIDE_REMOTE_STATE_DIR and BRIGHTSIDE_REMOTE_EXECUTABLE to absolute server paths.')
+    command = shlex.join(['env', 'BRIGHTSIDE_STATE_DIR=' + state, 'COURSELINK_STATE_DIR=' + state,
+                          executable, 'stdio'])
     parameters = StdioServerParameters(command='ssh', args=[
         '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15',
         '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=3', host,
@@ -52,10 +53,12 @@ async def connect():
             async def call(operation, arguments):
                 nonlocal schemas
                 tool_name = OPERATIONS[operation]
-                if operation in {'items', 'versions', 'quizzes', 'submissions'}:
+                if operation in {'status', 'items', 'versions', 'quizzes', 'submissions'}:
                     if schemas is None:
                         schemas = {tool.name: tool.inputSchema.get('properties', {})
                                    for tool in (await session.list_tools()).tools}
+                    if operation == 'status' and tool_name not in schemas:
+                        tool_name = 'courselink_status'
                     properties = schemas[tool_name]
                     if operation == 'versions' and arguments.get('course_id') and 'course_id' not in properties:
                         tool_name = 'latest_versions'
@@ -126,7 +129,7 @@ class Computer:
         if not folder:
             raise ValueError('Course has no local folder mapping.')
         school = self.config.school.resolve()
-        root = school / folder / 'CourseLink Downloads'
+        root = download_dir(school / folder)
         # Refuse redirected course/download directories, including existing symlinks.
         for path in (school / folder, root):
             if path.is_symlink():
@@ -340,7 +343,7 @@ class Computer:
 async def computer_stdio(config):
     async with connect() as call:
         computer = Computer(config, call)
-        mcp = FastMCP('CourseLink', log_level='WARNING', instructions=MCP_INSTRUCTIONS + (
+        mcp = FastMCP('Brightside', log_level='WARNING', instructions=MCP_INSTRUCTIONS + (
             ' Use download_to_computer for local files or sync_to_computer for local course catalogs and files.'))
         register_tools(mcp, call)
 
@@ -348,7 +351,7 @@ async def computer_stdio(config):
         async def download_to_computer(item_id: str, refresh: bool = True) -> dict:
             """Save original bytes on this computer in the mapped course folder, returning its local path.
 
-            Refresh checks CourseLink first. Set False for remote server's cached copy while signed out.
+            Refresh checks Brightspace first. Set False for remote server's cached copy while signed out.
             SHA-256/size are verified; existing work and older versions are preserved.
             """
             return await computer.download(item_id, refresh)
@@ -368,7 +371,7 @@ async def computer_stdio(config):
             """Read the last local daily/manual sync report and mapped local folders."""
             path = config.state / 'last-computer-sync.json'
             return {'last_sync': json.loads(path.read_text()) if path.exists() else None,
-                    'folders': {cid: str(config.school / folder / 'CourseLink Downloads')
+                    'folders': {cid: str(download_dir(config.school / folder))
                                 for cid, folder in config.courses.items()}}
 
         await mcp.run_stdio_async()

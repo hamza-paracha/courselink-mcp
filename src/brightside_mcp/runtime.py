@@ -7,11 +7,13 @@ import time
 
 import httpx
 
+from .config import env_setting
+
 
 def ensure_service(config, timeout=20):
     base = f'http://127.0.0.1:{config.port}'
-    override = os.environ.get('COURSELINK_SERVER_URL', base).rstrip('/')
-    if override != base or os.environ.get('COURSELINK_SERVER_TOKEN'):
+    override = env_setting('SERVER_URL', base).rstrip('/')
+    if override != base or env_setting('SERVER_TOKEN'):
         raise ValueError('Automatic startup uses local state. Remove server URL/token overrides or use plain stdio.')
     deadline = time.monotonic() + timeout
     with httpx.Client(headers={'Authorization': 'Bearer ' + config.token()},
@@ -41,11 +43,11 @@ def ensure_service(config, timeout=20):
                     time.sleep(0.1)
             if running():
                 return
-            env = dict(os.environ, COURSELINK_STATE_DIR=str(config.state.resolve()), COURSELINK_BIND='127.0.0.1')
+            env = dict(os.environ, BRIGHTSIDE_STATE_DIR=str(config.state.resolve()), BRIGHTSIDE_BIND='127.0.0.1')
             log_path = config.state / 'service.log'
             with log_path.open('ab') as log:
                 os.chmod(log_path, 0o600)
-                process = subprocess.Popen([sys.executable, '-m', 'courselink_mcp.cli', 'serve'],
+                process = subprocess.Popen([sys.executable, '-m', 'brightside_mcp.cli', 'serve'],
                     env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                     start_new_session=True, umask=0o077)
             while time.monotonic() < deadline:

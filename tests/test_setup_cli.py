@@ -4,19 +4,19 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from courselink_mcp import cli, runtime, schools, setup
-from courselink_mcp.config import Config
+from brightside_mcp import cli, runtime, schools, setup
+from brightside_mcp.config import Config
 
 
 @pytest.fixture
 def private_state(tmp_path, monkeypatch):
     monkeypatch.setenv('HOME', str(tmp_path))
-    monkeypatch.setenv('COURSELINK_STATE_DIR', str(tmp_path / 'private'))
+    monkeypatch.setenv('BRIGHTSIDE_STATE_DIR', str(tmp_path / 'private'))
     return tmp_path / 'private'
 
 
 def run(monkeypatch, *args):
-    monkeypatch.setattr(cli.sys, 'argv', ['courselink', *args])
+    monkeypatch.setattr(cli.sys, 'argv', ['brightside', *args])
     cli.main()
 
 
@@ -51,7 +51,7 @@ def test_school_change_protects_existing_catalog(private_state, monkeypatch, cap
     with pytest.raises(SystemExit) as exc:
         run(monkeypatch, 'school', 'Example')
     assert exc.value.code == 1
-    assert 'Use a new COURSELINK_STATE_DIR' in capsys.readouterr().err
+    assert 'Use a new BRIGHTSIDE_STATE_DIR' in capsys.readouterr().err
     assert Config.load().courses == {'123': 'existing-course'}
 
 

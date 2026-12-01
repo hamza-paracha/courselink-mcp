@@ -1,6 +1,8 @@
-# CourseLink MCP
+# Brightside MCP
 
 > Connect a local MCP client to a student's D2L Brightspace courses with read-only access.
+
+- [Repository](https://github.com/hamza-paracha/brightside-mcp)
 
 ## Agent setup
 

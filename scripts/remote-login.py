@@ -1,4 +1,4 @@
-"""Refresh a remote CourseLink session through SSH and a local browser."""
+"""Refresh a remote Brightside session through SSH and a local browser."""
 import argparse
 import asyncio
 import json
@@ -8,15 +8,15 @@ import shlex
 import subprocess
 import tempfile
 
-from courselink_mcp.config import Config
-from courselink_mcp.login import login
+from brightside_mcp.config import Config
+from brightside_mcp.login import login
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--host', required=True, help='Your SSH host or alias')
     parser.add_argument('--state-dir', required=True, help='Absolute private state directory on the server')
-    parser.add_argument('--service', default='courselink.service', help='User systemd service to restart')
+    parser.add_argument('--service', default='brightside.service', help='User systemd service to restart')
     args = parser.parse_args()
     if args.host.startswith('-') or not args.host.strip():
         parser.error('Provide a valid SSH host.')
@@ -26,13 +26,13 @@ def main():
         parser.error('Provide a valid service name.')
     os.umask(0o077)
     original = Config.load()
-    previous_state = os.environ.get('COURSELINK_STATE_DIR')
+    previous_state = os.environ.get('BRIGHTSIDE_STATE_DIR')
     try:
-        with tempfile.TemporaryDirectory(prefix='courselink-login-') as folder:
+        with tempfile.TemporaryDirectory(prefix='brightside-login-') as folder:
             settings = json.loads((original.state / 'config.json').read_text())
             settings['headless'] = False
             Path(folder, 'config.json').write_text(json.dumps(settings))
-            os.environ['COURSELINK_STATE_DIR'] = folder
+            os.environ['BRIGHTSIDE_STATE_DIR'] = folder
             asyncio.run(login())
             session = Path(folder, 'browser-auth.json').read_bytes()
             script = '''import json, os, pathlib, sys
@@ -67,9 +67,9 @@ temp.replace(target)
                 subprocess.run(ssh + ['systemctl --user start ' + service], check=True)
     finally:
         if previous_state is None:
-            os.environ.pop('COURSELINK_STATE_DIR', None)
+            os.environ.pop('BRIGHTSIDE_STATE_DIR', None)
         else:
-            os.environ['COURSELINK_STATE_DIR'] = previous_state
+            os.environ['BRIGHTSIDE_STATE_DIR'] = previous_state
     print('Remote session refreshed. The monitor will verify it and resume scanning.')
 
 

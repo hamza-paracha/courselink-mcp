@@ -9,11 +9,11 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from courselink_mcp.browser import BrowserSession
-from courselink_mcp.config import Config
-from courselink_mcp import maintenance
-from courselink_mcp.service import Service
-from courselink_mcp.server import create_app
+from brightside_mcp.browser import BrowserSession
+from brightside_mcp.config import Config
+from brightside_mcp import maintenance
+from brightside_mcp.service import Service
+from brightside_mcp.server import create_app
 
 
 @pytest.fixture
@@ -116,7 +116,7 @@ def test_watchdog_persists_failures_and_recovers_only_unhealthy_backend(config, 
     monkeypatch.setattr(maintenance, 'restart', calls.append)
     for _ in range(3):
         maintenance.watchdog(config, tunnel=True)
-    assert calls == ['courselink.service']
+    assert calls == ['brightside.service']
     maintenance.watchdog(config, tunnel=True)
     assert len(calls) == 1
     assert (config.state / 'watchdog.json').stat().st_mode & 0o777 == 0o600
@@ -129,7 +129,7 @@ def test_watchdog_can_recover_tunnel_independently(config, monkeypatch):
     monkeypatch.setattr(maintenance, 'restart', calls.append)
     for _ in range(3):
         maintenance.watchdog(config, tunnel=True)
-    assert calls == ['courselink-tunnel.service']
+    assert calls == ['brightside-tunnel.service']
 
 
 def test_monitor_probe_uses_private_auth_and_fails_closed(config):
@@ -190,7 +190,7 @@ async def test_indexer_drains_backlog_before_idle_sleep(config, monkeypatch):
             assert not remaining
             raise asyncio.CancelledError
     service.extract_document = extract
-    monkeypatch.setattr('courselink_mcp.service.asyncio.sleep', sleep)
+    monkeypatch.setattr('brightside_mcp.service.asyncio.sleep', sleep)
     with pytest.raises(asyncio.CancelledError):
         await service.index_loop()
     assert processed == list(range(12))
@@ -204,7 +204,7 @@ async def test_indexer_backs_off_after_extraction_failure(config, monkeypatch):
     async def sleep(seconds):
         assert seconds == 5
         raise asyncio.CancelledError
-    monkeypatch.setattr('courselink_mcp.service.asyncio.sleep', sleep)
+    monkeypatch.setattr('brightside_mcp.service.asyncio.sleep', sleep)
     with pytest.raises(asyncio.CancelledError):
         await service.index_loop()
     service.extract_document.assert_awaited_once()

@@ -27,6 +27,7 @@ browser-auth.json
 storage-state*.json
 browser-profile/
 downloads/
+**/Brightside Downloads/
 **/CourseLink Downloads/
 verification*.json
 backup-verification*.json

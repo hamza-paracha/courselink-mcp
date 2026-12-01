@@ -1,7 +1,7 @@
 [project]
-name = "courselink-mcp"
-version = "0.3.0"
-authors = [{ name = "CourseLink MCP contributors" }]
+name = "brightside-mcp"
+version = "0.4.0"
+authors = [{ name = "Brightside MCP contributors" }]
 description = "D2L Brightspace course monitor, versioned downloads, and MCP server"
 readme = "README.md"
 license = "MIT"
@@ -26,12 +26,13 @@ dependencies = [
 ]
 
 [project.scripts]
-courselink = "courselink_mcp.cli:main"
+brightside = "brightside_mcp.cli:main"
+courselink = "brightside_mcp.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/hamza-paracha/courselink-mcp"
-Documentation = "https://github.com/hamza-paracha/courselink-mcp/blob/main/docs/setup.md"
-Issues = "https://github.com/hamza-paracha/courselink-mcp/issues"
+Homepage = "https://github.com/hamza-paracha/brightside-mcp"
+Documentation = "https://github.com/hamza-paracha/brightside-mcp/blob/main/docs/setup.md"
+Issues = "https://github.com/hamza-paracha/brightside-mcp/issues"
 
 [build-system]
 requires = ["hatchling"]

@@ -8,12 +8,12 @@ import sys
 import tempfile
 
 from . import clients
-from .config import Config, state_dir
+from .config import Config, env_setting, state_dir
 
 
 def main():
     os.umask(0o077)
-    parser = argparse.ArgumentParser(description='CourseLink monitor and MCP server')
+    parser = argparse.ArgumentParser(description='Brightside monitor and MCP server')
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('serve', help='Run the monitor, authenticated REST API and HTTP MCP server')
     bridge = sub.add_parser('stdio', help='MCP stdio bridge to the monitor')
@@ -100,11 +100,11 @@ def main():
             config.update_courses(mappings)
         except (ValueError, TypeError) as exc:
             parser.error(str(exc))
-        print('Courses saved. The next scan will apply them; run courselink check to scan now.')
+        print('Courses saved. The next scan will apply them; run brightside check to scan now.')
         return
     if args.command == 'mcp-config':
         entry = clients.mcp_entry(config.state)
-        print(json.dumps({'mcpServers': {'courselink': entry}}, indent=2))
+        print(json.dumps({'mcpServers': {'brightside': entry}}, indent=2))
         return
     if args.command == 'start' or (args.command == 'stdio' and args.start_service):
         import httpx
@@ -114,7 +114,7 @@ def main():
         except (ValueError, RuntimeError, TimeoutError, httpx.HTTPError) as exc:
             sys.exit('Monitor startup failed: ' + str(exc))
         if args.command == 'start':
-            print('Monitor is running. Use courselink status to check login and scan progress.')
+            print('Monitor is running. Use brightside status to check login and scan progress.')
             return
     if args.command == 'computer-stdio':
         import asyncio
@@ -156,15 +156,15 @@ def main():
                     from .server import create_app
                     logging.basicConfig(level=logging.INFO)
                     config = Config.load()
-                    uvicorn.run(create_app(config), host=os.environ.get('COURSELINK_BIND', '127.0.0.1'),
+                    uvicorn.run(create_app(config), host=env_setting('BIND', '127.0.0.1'),
                                 port=config.port, access_log=False)
         except ValueError as exc:
             sys.exit(str(exc))
         return
     import httpx
 
-    base = os.environ.get('COURSELINK_SERVER_URL', f'http://127.0.0.1:{config.port}').rstrip('/')
-    token = os.environ.get('COURSELINK_SERVER_TOKEN') or config.token()
+    base = env_setting('SERVER_URL', f'http://127.0.0.1:{config.port}').rstrip('/')
+    token = env_setting('SERVER_TOKEN') or config.token()
     with httpx.Client(headers={'Authorization': 'Bearer ' + token}, timeout=180, trust_env=False) as client:
         if args.command == 'grades':
             params = {'refresh': str(args.refresh).lower()}
