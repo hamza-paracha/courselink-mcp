@@ -117,3 +117,23 @@ def test_setup_reuses_authenticated_service_and_discovers_courses(private_state,
     else:
         assert 'No courses were discovered.' in output
         assert len(scan_requests) == 1
+
+
+def test_course_discovery_supports_a_running_pre_upgrade_monitor():
+    courses = [{'id': '123', 'name': 'Example Course'}]
+    queued = False
+
+    def handler(request):
+        nonlocal queued
+        if request.url.path == '/api/status':
+            return httpx.Response(200, json={'session': {'state': 'authenticated'}, 'last_scan': {
+                'started_at': 'new' if queued else 'old', 'finished_at': 'complete'}})
+        if request.url.path == '/api/scan':
+            assert request.method == 'POST'
+            queued = True
+            return httpx.Response(200, json={'queued': True})
+        assert request.url.path == '/api/courses'
+        return httpx.Response(200, json={'courses': courses})
+
+    with httpx.Client(base_url='http://127.0.0.1', transport=httpx.MockTransport(handler)) as client:
+        assert setup._discover_courses(client) == courses
